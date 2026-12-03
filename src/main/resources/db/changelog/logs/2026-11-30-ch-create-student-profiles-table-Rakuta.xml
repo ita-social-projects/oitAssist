@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="create-student-profiles-table" author="AnastasiaRakuta">
+        <createTable tableName="student_profiles">
+            <column name="user_id" type="BIGINT">
+                <constraints primaryKey="true"
+                             nullable="false"
+                             foreignKeyName="fk_student_profiles_user"
+                             referencedTableName="users"
+                             referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="school_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_student_profiles_school"
+                             referencedTableName="schools"
+                             referencedColumnNames="id"/>
+            </column>
+            <column name="actual_grade" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="participating_grade" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="teacher_name" type="VARCHAR(255)"/>
+            <column name="updated_at" type="TIMESTAMPTZ" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <sql>
+            ALTER TABLE student_profiles
+                ADD CONSTRAINT chk_actual_grade
+                    CHECK (actual_grade BETWEEN 1 AND 11);
+
+            ALTER TABLE student_profiles
+                ADD CONSTRAINT chk_participating_grade
+                    CHECK (participating_grade BETWEEN 1 AND 11);
+
+            ALTER TABLE student_profiles
+                ADD CONSTRAINT chk_grade_hierarchy
+                    CHECK (participating_grade >= actual_grade);
+        </sql>
+
+        <createIndex indexName="idx_student_profiles_school_id" tableName="student_profiles">
+            <column name="school_id"/>
+        </createIndex>
+
+        <rollback>
+            <dropTable tableName="student_profiles"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

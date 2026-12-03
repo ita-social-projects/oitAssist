@@ -1,10 +1,12 @@
 package com.itasocialacademy.oitassist.user.api.facade;
 
 import com.itasocialacademy.oitassist.user.api.dto.RegisterCommand;
+import com.itasocialacademy.oitassist.user.api.dto.StudentProfileDetails;
 import com.itasocialacademy.oitassist.user.api.dto.UserAuthDetails;
 import com.itasocialacademy.oitassist.user.api.dto.UserProfileDetails;
 import com.itasocialacademy.oitassist.user.api.interfaces.UserFacade;
 import com.itasocialacademy.oitassist.user.service.interfaces.RegistrationService;
+import com.itasocialacademy.oitassist.user.service.interfaces.StudentProfileService;
 import com.itasocialacademy.oitassist.user.service.interfaces.UserActivationService;
 import com.itasocialacademy.oitassist.user.service.interfaces.UserService;
 import java.util.Collection;
@@ -30,6 +32,7 @@ public class UserFacadeImpl implements UserFacade {
     private final UserService userService;
     private final RegistrationService registrationService;
     private final UserActivationService userActivationService;
+    private final StudentProfileService studentProfileService;
 
     /**
      * {@inheritDoc}
@@ -120,5 +123,21 @@ public class UserFacadeImpl implements UserFacade {
         Collection<Long> excludedUserIds,
         Pageable pageable) {
         return userService.findEligibleStudents(search, excludedUserIds, pageable);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean isStudentProfileComplete(Long userId) {
+        return studentProfileService.isStudentProfileComplete(userId);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Optional<StudentProfileDetails> findStudentProfileByUserId(Long userId) {
+        return studentProfileService.findStudentProfileDetailsByUserId(userId);
     }
 }
