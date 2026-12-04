@@ -38,4 +38,5 @@
     <include file="/db/changelog/logs/2026-11-24-ch-create-regions-table-Rakuta.xml"/>
     <include file="/db/changelog/logs/2026-11-24-ch-create-districts-table-Rakuta.xml"/>
     <include file="/db/changelog/logs/2026-11-24-ch-create-schools-table-Rakuta.xml"/>
+    <include file="/db/changelog/logs/2026-11-30-ch-create-student-profiles-table-Rakuta.xml"/>
 </databaseChangeLog>

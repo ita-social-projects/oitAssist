@@ -1,6 +1,7 @@
 package com.itasocialacademy.oitassist.user.api.interfaces;
 
 import com.itasocialacademy.oitassist.user.api.dto.RegisterCommand;
+import com.itasocialacademy.oitassist.user.api.dto.StudentProfileDetails;
 import com.itasocialacademy.oitassist.user.api.dto.UserAuthDetails;
 import com.itasocialacademy.oitassist.user.api.dto.UserProfileDetails;
 import org.springframework.modulith.NamedInterface;
@@ -170,4 +171,23 @@ public interface UserFacade {
         String search,
         Collection<Long> excludedUserIds,
         Pageable pageable);
+
+    /**
+     * Checks whether the student with the given user ID has filled out their
+     * student profile (school and grades).
+     *
+     * @param userId the user's ID
+     * @return {@code true} if the student profile exists, {@code false} otherwise
+     */
+    boolean isStudentProfileComplete(Long userId);
+
+    /**
+     * Looks up a student's profile details by user ID for cross-module consumers
+     * (e.g. geographic competition targeting in {@code participation}).
+     *
+     * @param userId the user's ID
+     * @return an {@code Optional} containing {@link StudentProfileDetails} if the
+     *         student has completed their profile, or empty otherwise
+     */
+    Optional<StudentProfileDetails> findStudentProfileByUserId(Long userId);
 }
