@@ -1,5 +1,6 @@
 package com.itasocialacademy.oitassist.evaluation.controller;
 
+import com.itasocialacademy.oitassist.evaluation.api.dto.CriterionMark;
 import com.itasocialacademy.oitassist.evaluation.api.dto.EvaluationResponse;
 import com.itasocialacademy.oitassist.evaluation.api.dto.TaskReviewResponse;
 import com.itasocialacademy.oitassist.evaluation.dao.dto.request.EvaluateSubmissionRequest;
@@ -8,6 +9,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -26,20 +29,24 @@ public class ReviewController {
     private final ReviewService reviewService;
 
     @Operation(
-        summary = "Set or update a score for a submission",
-        description = "Creates an evaluation for the submission or overwrites the existing one. "
-            + "Score changes are logged with the jury member id")
+        summary = "Set or update the marks of a submission",
+        description = "Accepts one mark from 0 to 1 per criterion and calculates the score on the server. "
+            + "Creates an evaluation for the submission or overwrites the existing one. "
+            + "Mark changes are logged with the jury member id")
     @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Score saved successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid score"),
+        @ApiResponse(responseCode = "200", description = "Marks saved successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid marks"),
         @ApiResponse(responseCode = "403", description = "Access denied")
     })
     @PutMapping("/submissions/{submissionId}/evaluation")
     @PreAuthorize("hasAnyRole('ADMIN', 'JURY')")
     public ResponseEntity<EvaluationResponse> evaluate(
         @PathVariable Long submissionId,
-        @RequestBody EvaluateSubmissionRequest request) {
-        return ResponseEntity.ok(reviewService.evaluate(submissionId, request.score(), request.comment()));
+        @Valid @RequestBody EvaluateSubmissionRequest request) {
+        List<CriterionMark> marks = request.marks().stream()
+            .map(m -> new CriterionMark(m.criterionId(), m.mark()))
+            .toList();
+        return ResponseEntity.ok(reviewService.evaluate(submissionId, marks, request.comment()));
     }
 
     @Operation(

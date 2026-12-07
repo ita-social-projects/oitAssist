@@ -69,13 +69,13 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
             .taskBodyId(3L)
             .taskTitle("PowerPoint Різдвяна зірка")
             .tourId(10L)
-            .maxPoints(25)
+            .maxPoints(25.0)
             .createdBy(100L)
             .build();
 
         mockDetailedResponse = new DetailedTaskAssignmentResponseDTO(
             1L, 3L, "PowerPoint Різдвяна зірка", "Створити у файлі-розв'язку",
-            10L, AssignmentVisibility.VISIBLE, 25, requirements, testFiles, 100L, 0L);
+            10L, AssignmentVisibility.VISIBLE, 25.0, requirements, testFiles, 100L, 0L);
     }
 
     // POST /api/v1/tours/{tourId}/task-assignments — assignTask
@@ -83,7 +83,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void assignTask_validRequest_shouldReturn201() throws Exception {
         CreateTaskAssignmentRequestDTO request = new CreateTaskAssignmentRequestDTO(
-            3L, AssignmentVisibility.VISIBLE, 25, validRequirements);
+            3L, AssignmentVisibility.VISIBLE, validRequirements);
 
         when(assignmentService.assignTask(eq(10L), any(CreateTaskAssignmentRequestDTO.class)))
             .thenReturn(mockDetailedResponse);
@@ -104,7 +104,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void assignTask_tourNotFound_shouldReturn404() throws Exception {
         CreateTaskAssignmentRequestDTO request = new CreateTaskAssignmentRequestDTO(
-            3L, AssignmentVisibility.VISIBLE, 25, validRequirements);
+            3L, AssignmentVisibility.VISIBLE, validRequirements);
 
         when(assignmentService.assignTask(eq(99L), any(CreateTaskAssignmentRequestDTO.class)))
             .thenThrow(new TourNotFoundException(99L));
@@ -118,7 +118,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void assignTask_tourNotScheduled_shouldReturn400() throws Exception {
         CreateTaskAssignmentRequestDTO request = new CreateTaskAssignmentRequestDTO(
-            3L, AssignmentVisibility.VISIBLE, 25, validRequirements);
+            3L, AssignmentVisibility.VISIBLE, validRequirements);
 
         when(assignmentService.assignTask(eq(10L), any(CreateTaskAssignmentRequestDTO.class)))
             .thenThrow(new CompetitionHierarchyValidationException("Cannot assign task. Tour has already started"));
@@ -132,7 +132,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void assignTask_duplicateAssignment_shouldReturn409() throws Exception {
         CreateTaskAssignmentRequestDTO request = new CreateTaskAssignmentRequestDTO(
-            3L, AssignmentVisibility.VISIBLE, 25, validRequirements);
+            3L, AssignmentVisibility.VISIBLE, validRequirements);
 
         when(assignmentService.assignTask(eq(10L), any(CreateTaskAssignmentRequestDTO.class)))
             .thenThrow(new TaskAlreadyAssignedException(3L, 10L));
@@ -146,7 +146,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void assignTask_nullTaskBodyId_shouldReturn400() throws Exception {
         CreateTaskAssignmentRequestDTO request = new CreateTaskAssignmentRequestDTO(
-            null, AssignmentVisibility.VISIBLE, null, null);
+            null, AssignmentVisibility.VISIBLE, null);
 
         mockMvc.perform(post("/api/v1/tours/{tourId}/task-assignments", 10L)
             .contentType(MediaType.APPLICATION_JSON)
@@ -161,7 +161,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void createAndAssignTask_validRequest_shouldReturn201() throws Exception {
         CreateAndAssignTaskRequestDTO metadata = new CreateAndAssignTaskRequestDTO(
-            "Task Title", "Task Description", AssignmentVisibility.VISIBLE, 25, validRequirements);
+            "Task Title", "Task Description", AssignmentVisibility.VISIBLE, validRequirements);
 
         MockMultipartFile metadataPart = new MockMultipartFile(
             "metadata", "", MediaType.APPLICATION_JSON_VALUE,
@@ -182,7 +182,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void createAndAssignTask_tourNotFound_shouldReturn404() throws Exception {
         CreateAndAssignTaskRequestDTO metadata = new CreateAndAssignTaskRequestDTO(
-            "Task Title", "Task Description", AssignmentVisibility.VISIBLE, 25, validRequirements);
+            "Task Title", "Task Description", AssignmentVisibility.VISIBLE, validRequirements);
 
         MockMultipartFile metadataPart = new MockMultipartFile(
             "metadata", "", MediaType.APPLICATION_JSON_VALUE,
@@ -199,7 +199,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void createAndAssignTask_tourNotScheduled_shouldReturn400() throws Exception {
         CreateAndAssignTaskRequestDTO metadata = new CreateAndAssignTaskRequestDTO(
-            "Task Title", "Task Description", AssignmentVisibility.VISIBLE, 25, validRequirements);
+            "Task Title", "Task Description", AssignmentVisibility.VISIBLE, validRequirements);
 
         MockMultipartFile metadataPart = new MockMultipartFile(
             "metadata", "", MediaType.APPLICATION_JSON_VALUE,
@@ -217,23 +217,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void createAndAssignTask_blankTitle_shouldReturn400() throws Exception {
         CreateAndAssignTaskRequestDTO metadata = new CreateAndAssignTaskRequestDTO(
-            "   ", "Task Description", AssignmentVisibility.VISIBLE, 25, validRequirements);
-
-        MockMultipartFile metadataPart = new MockMultipartFile(
-            "metadata", "", MediaType.APPLICATION_JSON_VALUE,
-            objectMapper.writeValueAsBytes(metadata));
-
-        mockMvc.perform(multipart("/api/v1/tours/{tourId}/task-assignments/new", 10L)
-            .file(metadataPart))
-            .andExpect(status().isBadRequest());
-
-        verifyNoInteractions(assignmentService);
-    }
-
-    @Test
-    void createAndAssignTask_nullMaxPoints_shouldReturn400() throws Exception {
-        CreateAndAssignTaskRequestDTO metadata = new CreateAndAssignTaskRequestDTO(
-            "Task Title", "Task Description", AssignmentVisibility.VISIBLE, null, validRequirements);
+            "   ", "Task Description", AssignmentVisibility.VISIBLE, validRequirements);
 
         MockMultipartFile metadataPart = new MockMultipartFile(
             "metadata", "", MediaType.APPLICATION_JSON_VALUE,
@@ -341,7 +325,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void update_validRequest_shouldReturn200() throws Exception {
         UpdateTaskAssignmentRequestDTO request = new UpdateTaskAssignmentRequestDTO(
-            AssignmentVisibility.HIDDEN, 30, validRequirements, 0L);
+            AssignmentVisibility.HIDDEN, validRequirements, 0L);
 
         when(assignmentService.updateTaskAssignment(eq(1L), any(UpdateTaskAssignmentRequestDTO.class)))
             .thenReturn(mockDetailedResponse);
@@ -358,7 +342,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void update_notFound_shouldReturn404() throws Exception {
         UpdateTaskAssignmentRequestDTO request = new UpdateTaskAssignmentRequestDTO(
-            AssignmentVisibility.HIDDEN, 30, validRequirements, 0L);
+            AssignmentVisibility.HIDDEN, validRequirements, 0L);
 
         when(assignmentService.updateTaskAssignment(eq(99L), any(UpdateTaskAssignmentRequestDTO.class)))
             .thenThrow(new TaskAssignmentNotFoundException(99L));
@@ -372,7 +356,7 @@ class AssignmentControllerTest extends ControllerUnitTest<AssignmentController> 
     @Test
     void update_tourNotScheduled_shouldReturn400() throws Exception {
         UpdateTaskAssignmentRequestDTO request = new UpdateTaskAssignmentRequestDTO(
-            AssignmentVisibility.HIDDEN, 30, validRequirements, 0L);
+            AssignmentVisibility.HIDDEN, validRequirements, 0L);
 
         when(assignmentService.updateTaskAssignment(eq(1L), any(UpdateTaskAssignmentRequestDTO.class)))
             .thenThrow(

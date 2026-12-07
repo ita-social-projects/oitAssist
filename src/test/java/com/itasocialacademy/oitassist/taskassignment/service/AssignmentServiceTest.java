@@ -106,7 +106,7 @@ class AssignmentServiceTest {
             .taskBodyId(3L)
             .tourId(10L)
             .visibility(AssignmentVisibility.VISIBLE)
-            .maxPoints(25)
+            .maxPoints(25.0)
             .requirements(requirements)
             .createdBy(100L)
             .version(0L)
@@ -117,7 +117,7 @@ class AssignmentServiceTest {
             .taskBodyId(3L)
             .taskTitle("PowerPoint Різдвяна зірка")
             .tourId(10L)
-            .maxPoints(25)
+            .maxPoints(25.0)
             .createdBy(100L)
             .build();
 
@@ -127,7 +127,7 @@ class AssignmentServiceTest {
 
         detailedResponse = new DetailedTaskAssignmentResponseDTO(
             1L, 3L, "PowerPoint Різдвяна зірка", "Створити у файлі-розв'язку",
-            10L, AssignmentVisibility.VISIBLE, 25, requirements, testFiles, 100L, 0L);
+            10L, AssignmentVisibility.VISIBLE, 25.0, requirements, testFiles, 100L, 0L);
 
         tourDetail = TourDetail.builder()
             .id(10L)
@@ -163,7 +163,7 @@ class AssignmentServiceTest {
     @Test
     void assignTask_validRequest_shouldSaveAndReturnDetailedResponse() {
         CreateTaskAssignmentRequestDTO request =
-            new CreateTaskAssignmentRequestDTO(3L, AssignmentVisibility.VISIBLE, 25, reqDTO);
+            new CreateTaskAssignmentRequestDTO(3L, AssignmentVisibility.VISIBLE, reqDTO);
 
         when(competitionFacade.findTourById(10L)).thenReturn(Optional.of(tourDetail));
         when(taskBodyFacade.findTaskBodyById(3L)).thenReturn(Optional.of(taskBodyDetail));
@@ -190,7 +190,7 @@ class AssignmentServiceTest {
     @Test
     void assignTask_tourNotFound_shouldThrowTourNotFoundException() {
         CreateTaskAssignmentRequestDTO request =
-            new CreateTaskAssignmentRequestDTO(3L, AssignmentVisibility.VISIBLE, 25, reqDTO);
+            new CreateTaskAssignmentRequestDTO(3L, AssignmentVisibility.VISIBLE, reqDTO);
 
         when(competitionFacade.findTourById(10L)).thenReturn(Optional.empty());
 
@@ -201,7 +201,7 @@ class AssignmentServiceTest {
     @Test
     void assignTask_tourNotScheduled_shouldThrowCompetitionHierarchyValidationException() {
         CreateTaskAssignmentRequestDTO request =
-            new CreateTaskAssignmentRequestDTO(3L, AssignmentVisibility.VISIBLE, 25, reqDTO);
+            new CreateTaskAssignmentRequestDTO(3L, AssignmentVisibility.VISIBLE, reqDTO);
 
         TourDetail activeTour = TourDetail.builder()
             .id(10L)
@@ -218,7 +218,7 @@ class AssignmentServiceTest {
     @Test
     void assignTask_taskNotFound_shouldThrowTaskNotFoundException() {
         CreateTaskAssignmentRequestDTO request =
-            new CreateTaskAssignmentRequestDTO(3L, AssignmentVisibility.VISIBLE, 25, reqDTO);
+            new CreateTaskAssignmentRequestDTO(3L, AssignmentVisibility.VISIBLE, reqDTO);
 
         when(competitionFacade.findTourById(10L)).thenReturn(Optional.of(tourDetail));
         when(taskBodyFacade.findTaskBodyById(3L)).thenReturn(Optional.empty());
@@ -229,7 +229,7 @@ class AssignmentServiceTest {
     @Test
     void assignTask_duplicateAssignment_shouldThrowTaskAlreadyAssignedException() {
         CreateTaskAssignmentRequestDTO request =
-            new CreateTaskAssignmentRequestDTO(3L, AssignmentVisibility.VISIBLE, 25, reqDTO);
+            new CreateTaskAssignmentRequestDTO(3L, AssignmentVisibility.VISIBLE, reqDTO);
 
         when(competitionFacade.findTourById(10L)).thenReturn(Optional.of(tourDetail));
         when(taskBodyFacade.findTaskBodyById(3L)).thenReturn(Optional.of(taskBodyDetail));
@@ -241,7 +241,7 @@ class AssignmentServiceTest {
 
     @Test
     void assignTask_nullVisibility_shouldDefaultToHidden() {
-        CreateTaskAssignmentRequestDTO request = new CreateTaskAssignmentRequestDTO(3L, null, 25, reqDTO);
+        CreateTaskAssignmentRequestDTO request = new CreateTaskAssignmentRequestDTO(3L, null, reqDTO);
 
         when(competitionFacade.findTourById(10L)).thenReturn(Optional.of(tourDetail));
         when(taskBodyFacade.findTaskBodyById(3L)).thenReturn(Optional.of(taskBodyDetail));
@@ -441,7 +441,7 @@ class AssignmentServiceTest {
     @Test
     void updateTaskAssignment_validRequest_shouldUpdateAndReturnDetailedResponse() {
         UpdateTaskAssignmentRequestDTO request =
-            new UpdateTaskAssignmentRequestDTO(AssignmentVisibility.HIDDEN, 30, null, 0L);
+            new UpdateTaskAssignmentRequestDTO(AssignmentVisibility.HIDDEN, null, 0L);
 
         when(taskAssignmentRepository.findById(1L)).thenReturn(Optional.of(taskAssignment));
         when(competitionFacade.findTourById(any())).thenReturn(Optional.of(tourDetail));
@@ -458,14 +458,13 @@ class AssignmentServiceTest {
         ArgumentCaptor<TaskAssignment> captor = ArgumentCaptor.forClass(TaskAssignment.class);
         verify(taskAssignmentRepository).save(captor.capture());
         assertEquals(AssignmentVisibility.HIDDEN, captor.getValue().getVisibility());
-        assertEquals(30, captor.getValue().getMaxPoints());
     }
 
     @Test
     void updateTaskAssignment_partialUpdate_shouldOnlyUpdateProvidedFields() {
         UpdateTaskAssignmentRequestDTO request =
-            new UpdateTaskAssignmentRequestDTO(AssignmentVisibility.HIDDEN, null, null, 0L);
-        Integer oldMaxPoints = taskAssignment.getMaxPoints();
+            new UpdateTaskAssignmentRequestDTO(AssignmentVisibility.HIDDEN, null, 0L);
+        Double oldMaxPoints = taskAssignment.getMaxPoints();
         TaskRequirements oldRequirements = taskAssignment.getRequirements();
 
         when(taskAssignmentRepository.findById(1L)).thenReturn(Optional.of(taskAssignment));
@@ -488,7 +487,7 @@ class AssignmentServiceTest {
     @Test
     void updateTaskAssignment_notFound_shouldThrowTaskAssignmentNotFoundException() {
         UpdateTaskAssignmentRequestDTO request =
-            new UpdateTaskAssignmentRequestDTO(AssignmentVisibility.HIDDEN, 30, null, 0L);
+            new UpdateTaskAssignmentRequestDTO(AssignmentVisibility.HIDDEN, null, 0L);
 
         when(taskAssignmentRepository.findById(1L)).thenReturn(Optional.empty());
 
@@ -498,7 +497,7 @@ class AssignmentServiceTest {
     @Test
     void updateTaskAssignment_tourNotScheduled_shouldThrowCompetitionHierarchyValidationException() {
         UpdateTaskAssignmentRequestDTO request =
-            new UpdateTaskAssignmentRequestDTO(AssignmentVisibility.HIDDEN, 30, null, 0L);
+            new UpdateTaskAssignmentRequestDTO(AssignmentVisibility.HIDDEN, null, 0L);
 
         TourDetail activeTour = TourDetail.builder()
             .id(10L)
@@ -556,7 +555,7 @@ class AssignmentServiceTest {
     void createAndAssignTask_validRequest_shouldCreateTaskAndAssignment() {
         CreateAndAssignTaskRequestDTO request =
             new CreateAndAssignTaskRequestDTO("PowerPoint Різдвяна зірка", "Створити у файлі-розв'язку",
-                AssignmentVisibility.VISIBLE, 25, reqDTO);
+                AssignmentVisibility.VISIBLE, reqDTO);
 
         when(competitionFacade.findTourById(10L)).thenReturn(Optional.of(tourDetail));
         when(taskBodyFacade.createTask(request.title(), request.description(), null, null, null)).thenReturn(
@@ -582,14 +581,14 @@ class AssignmentServiceTest {
         assertEquals(3L, saved.getTaskBodyId());
         assertEquals(10L, saved.getTourId());
         assertEquals(AssignmentVisibility.VISIBLE, saved.getVisibility());
-        assertEquals(25, saved.getMaxPoints());
+        assertEquals(0.0, saved.getMaxPoints());
     }
 
     @Test
     void createAndAssignTask_tourNotFound_shouldThrowTourNotFoundException() {
         CreateAndAssignTaskRequestDTO request =
             new CreateAndAssignTaskRequestDTO("PowerPoint Різдвяна зірка", "Створити у файлі-розв'язку",
-                AssignmentVisibility.VISIBLE, 25, reqDTO);
+                AssignmentVisibility.VISIBLE, reqDTO);
 
         when(competitionFacade.findTourById(10L)).thenReturn(Optional.empty());
 
@@ -603,7 +602,7 @@ class AssignmentServiceTest {
     void createAndAssignTask_tourNotScheduled_shouldThrowCompetitionHierarchyValidationException() {
         CreateAndAssignTaskRequestDTO request =
             new CreateAndAssignTaskRequestDTO("PowerPoint Різдвяна зірка", "Створити у файлі-розв'язку",
-                AssignmentVisibility.VISIBLE, 25, reqDTO);
+                AssignmentVisibility.VISIBLE, reqDTO);
 
         TourDetail activeTour = TourDetail.builder()
             .id(10L)
@@ -623,7 +622,7 @@ class AssignmentServiceTest {
     void createAndAssignTask_nullVisibility_shouldDefaultToHidden() {
         CreateAndAssignTaskRequestDTO request =
             new CreateAndAssignTaskRequestDTO("PowerPoint Різдвяна зірка", "Створити у файлі-розв'язку",
-                null, 25, reqDTO);
+                null, reqDTO);
 
         when(competitionFacade.findTourById(10L)).thenReturn(Optional.of(tourDetail));
         when(taskBodyFacade.createTask(request.title(), request.description(), null, null, null)).thenReturn(
@@ -651,7 +650,7 @@ class AssignmentServiceTest {
             new TaskRequirementsDTO.RequiredFileDTO("PowerPoint_РіздвянаЗірка",
                 List.of(".pptx"), 50)));
         TaskAssignmentDetailDTO detailDTO = new TaskAssignmentDetailDTO(
-            1L, 3L, 10L, AssignmentVisibility.VISIBLE, 25, requirementsDto);
+            1L, 3L, 10L, AssignmentVisibility.VISIBLE, 25.0, requirementsDto);
 
         when(taskAssignmentRepository.findById(1L)).thenReturn(Optional.of(taskAssignment));
         when(taskAssignmentMapper.toDetails(taskAssignment)).thenReturn(detailDTO);
@@ -680,9 +679,9 @@ class AssignmentServiceTest {
     void getTaskAssignmentDetailsByTourIds_existingTours_shouldReturnDetails() {
         TaskAssignment secondAssignment = TaskAssignment.builder().id(2L).tourId(11L).build();
         TaskAssignmentDetailDTO firstDetail = new TaskAssignmentDetailDTO(
-            1L, 3L, 10L, AssignmentVisibility.VISIBLE, 25, null);
+            1L, 3L, 10L, AssignmentVisibility.VISIBLE, 25.0, null);
         TaskAssignmentDetailDTO secondDetail = new TaskAssignmentDetailDTO(
-            2L, 4L, 11L, AssignmentVisibility.VISIBLE, 40, null);
+            2L, 4L, 11L, AssignmentVisibility.VISIBLE, 40.0, null);
         List<Long> tourIds = List.of(10L, 11L);
 
         when(taskAssignmentRepository.findAllByTourIdIn(tourIds))
@@ -772,7 +771,7 @@ class AssignmentServiceTest {
     @Test
     void updateTaskAssignment_staleVersion_shouldThrowStaleAssignmentVersionException() {
         UpdateTaskAssignmentRequestDTO request =
-            new UpdateTaskAssignmentRequestDTO(AssignmentVisibility.HIDDEN, 30, null, 999L);
+            new UpdateTaskAssignmentRequestDTO(AssignmentVisibility.HIDDEN, null, 999L);
 
         when(taskAssignmentRepository.findById(1L)).thenReturn(Optional.of(taskAssignment));
         when(competitionFacade.findTourById(any())).thenReturn(Optional.of(tourDetail));

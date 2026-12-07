@@ -10,5 +10,6 @@ public record SubmissionForReview(
     Long submissionId,
     Double score,
     String comment,
+    List<CriterionMark> marks,
     List<FileLink> files) {
 }
