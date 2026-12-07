@@ -52,7 +52,7 @@ class CompetitionHistoryControllerTest extends ControllerUnitTest<CompetitionHis
             .dateStart(dateStart)
             .dateFinish(dateStart.plusDays(10))
             .score(28.5)
-            .maxScore(45)
+            .maxScore(45.0)
             .build();
         Page<CompetitionHistoryResponse> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
 

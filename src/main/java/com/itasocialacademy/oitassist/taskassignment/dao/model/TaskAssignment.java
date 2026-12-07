@@ -2,7 +2,7 @@ package com.itasocialacademy.oitassist.taskassignment.dao.model;
 
 import com.itasocialacademy.oitassist.taskassignment.dao.enums.AssignmentVisibility;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -42,8 +42,9 @@ public class TaskAssignment {
     private AssignmentVisibility visibility = AssignmentVisibility.HIDDEN;
 
     @Column(name = "max_points", nullable = false)
-    @Positive
-    private Integer maxPoints;
+    @PositiveOrZero
+    @Builder.Default
+    private Double maxPoints = 0.0;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "requirements", nullable = false, columnDefinition = "jsonb")

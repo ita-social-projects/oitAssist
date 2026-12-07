@@ -29,10 +29,10 @@ class CompetitionHistoryMapperTest {
             .dateStart(dateStart)
             .dateFinish(dateStart.plusDays(10))
             .score(28.5)
-            .maxScore(45)
+            .maxScore(45.0)
             .build();
 
-        CompetitionHistoryResponse result = mapper.toResponse(detail, new CompetitionScore(28.5, 45));
+        CompetitionHistoryResponse result = mapper.toResponse(detail, new CompetitionScore(28.5, 45.0));
 
         assertEquals(expected, result);
     }

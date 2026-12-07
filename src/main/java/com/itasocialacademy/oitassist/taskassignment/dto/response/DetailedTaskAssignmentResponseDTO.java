@@ -34,7 +34,7 @@ public record DetailedTaskAssignmentResponseDTO(
 
     @Schema(
         description = "Maximum points achievable for this assignment",
-        example = "30") Integer maxPoints,
+        example = "30") Double maxPoints,
 
     @Schema(
         description = "File requirements and constraints for submissions") TaskRequirements requirements,

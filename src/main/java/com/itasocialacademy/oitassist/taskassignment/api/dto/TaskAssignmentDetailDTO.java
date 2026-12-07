@@ -10,6 +10,6 @@ public record TaskAssignmentDetailDTO(
     Long taskBodyId,
     Long tourId,
     AssignmentVisibility visibility,
-    Integer maxPoints,
+    Double maxPoints,
     TaskRequirementsDTO requirements) {
 }
