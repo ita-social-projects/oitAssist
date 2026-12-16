@@ -19,7 +19,7 @@ import com.itasocialacademy.oitassist.competition.dto.response.TourResponse;
 import com.itasocialacademy.oitassist.competition.exceptions.CompetitionHierarchyValidationException;
 import com.itasocialacademy.oitassist.competition.exceptions.CompetitionNotFoundException;
 import com.itasocialacademy.oitassist.competition.mapper.CompetitionMapper;
-import com.itasocialacademy.oitassist.competition.mapper.StageMapper;
+import com.itasocialacademy.oitassist.competition.mapper.StageAssembler;
 import com.itasocialacademy.oitassist.competition.mapper.TourMapper;
 import com.itasocialacademy.oitassist.competition.service.interfaces.CompetitionService;
 import com.itasocialacademy.oitassist.competition.validation.HierarchyValidator;
@@ -42,7 +42,7 @@ public class CompetitionServiceImpl implements CompetitionService {
     private final StageRepository stageRepository;
     private final TourRepository tourRepository;
     private final CompetitionMapper mapper;
-    private final StageMapper stageMapper;
+    private final StageAssembler stageAssembler;
     private final TourMapper tourMapper;
     private final HierarchyValidator validator;
 
@@ -154,10 +154,10 @@ public class CompetitionServiceImpl implements CompetitionService {
                 Tour::getStageId,
                 Collectors.mapping(tourMapper::toResponse, Collectors.toList())));
 
-        List<StageTreeResponse> stageTrees = stages.stream()
-            .map(stage -> new StageTreeResponse(
-                stageMapper.toResponse(stage),
-                toursByStage.getOrDefault(stage.getId(), List.of())))
+        List<StageTreeResponse> stageTrees = stageAssembler.toResponses(stages).stream()
+            .map(stageResponse -> new StageTreeResponse(
+                stageResponse,
+                toursByStage.getOrDefault(stageResponse.id(), List.of())))
             .toList();
 
         return new CompetitionTreeResponse(competition, stageTrees);

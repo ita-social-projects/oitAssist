@@ -190,4 +190,14 @@ public interface UserFacade {
      *         student has completed their profile, or empty otherwise
      */
     Optional<StudentProfileDetails> findStudentProfileByUserId(Long userId);
+
+    /**
+     * Batch-loads student profile details for the given user IDs. Users without a
+     * completed student profile are omitted from the result.
+     *
+     * @param userIds collection of user IDs
+     * @return list of matching {@link StudentProfileDetails}, or an empty list if
+     *         input is null/empty
+     */
+    List<StudentProfileDetails> findStudentProfilesByUserIds(Collection<Long> userIds);
 }

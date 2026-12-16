@@ -38,7 +38,7 @@ class ParticipationControllerTest extends ControllerUnitTest<ParticipationContro
     @Test
     void getParticipationList_shouldReturnOkWithPagedResults() throws Exception {
         ParticipationListItemResponse item = new ParticipationListItemResponse(
-            1L, 2L, new UserSummary("Test", "Test Surname", "test@mail.com"));
+            1L, 2L, new UserSummary("Test", "Test Surname", "test@mail.com"), null);
 
         Page<ParticipationListItemResponse> page = new PageImpl<>(
             List.of(item), PageRequest.of(0, 20), 1);

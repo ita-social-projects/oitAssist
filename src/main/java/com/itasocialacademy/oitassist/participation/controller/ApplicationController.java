@@ -41,11 +41,13 @@ public class ApplicationController {
                 schema = @Schema(implementation = CreateApplicationResponse.class))),
         @ApiResponse(responseCode = "400", description = """
             User is unable to apply. Possible reasons:\s
+            - Student profile (school and grade) is not completed.\s
             - User already has a pending request for this stage.\s
             - User is already a participant in this stage.\s
             - The competition is not currently accepting applications.\s
-            - Sending application requests is limited to District and City stages.\s
-            - The specified stage ID does not belong to the competition ID.""",
+            - Sending application requests is limited to District and City stages in SCHEDULED status.\s
+            - The specified stage ID does not belong to the competition ID.\s
+            - The stage is not targeted at the student's school district or participating grade.""",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
         @ApiResponse(responseCode = "403", description = "Access denied (requires USER role)",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
@@ -227,8 +229,10 @@ public class ApplicationController {
 
     @Operation(
         summary = "Get competitions open for enrollment",
-        description = "Retrieves a list of competitions currently in ENROLLMENT status along with their "
-            + "eligible stage (DISTRICT or CITY) and the current student's application / participation status.")
+        description = "Retrieves a list of competitions currently in ENROLLMENT status whose entry-level "
+            + "stage (DISTRICT or CITY in SCHEDULED status) matches the current student's school district "
+            + "and participating grade, along with application/participation status. Returns an empty list if "
+            + "the student profile is not yet completed.")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Open competitions retrieved successfully"),
         @ApiResponse(responseCode = "401", description = "Unauthorized"),

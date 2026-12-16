@@ -13,5 +13,6 @@ public interface DistrictMapper {
     DistrictResponse toResponse(District entity);
 
     @Mapping(target = "regionCode", source = "region.code")
+    @Mapping(target = "regionName", source = "region.name")
     DistrictDetail toDetail(District entity);
 }

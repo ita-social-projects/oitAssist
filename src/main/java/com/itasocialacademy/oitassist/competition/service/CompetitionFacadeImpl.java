@@ -18,7 +18,7 @@ import com.itasocialacademy.oitassist.competition.dao.repository.CompetitionRepo
 import com.itasocialacademy.oitassist.competition.dao.repository.StageRepository;
 import com.itasocialacademy.oitassist.competition.dao.repository.TourRepository;
 import com.itasocialacademy.oitassist.competition.mapper.CompetitionMapper;
-import com.itasocialacademy.oitassist.competition.mapper.StageMapper;
+import com.itasocialacademy.oitassist.competition.mapper.StageAssembler;
 import com.itasocialacademy.oitassist.competition.mapper.TourMapper;
 import java.util.Collection;
 import java.util.Collections;
@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -38,14 +39,13 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class CompetitionFacadeImpl implements CompetitionFacade {
     private static final String COMPETITION_ID_MUST_NOT_BE_NULL = "competitionId must not be null";
-    private static final Set<StageScope> ENROLLMENT_STAGE_SCOPES =
-        Set.of(StageScope.DISTRICT, StageScope.CITY);
+    private static final Set<StageScope> ENROLLMENT_STAGE_SCOPES = Set.of(StageScope.DISTRICT, StageScope.CITY);
     private static final String STAGE_ID_MUST_NOT_BE_NULL = "stageId must not be null";
     private final CompetitionRepository competitionRepository;
     private final StageRepository stageRepository;
     private final TourRepository tourRepository;
     private final CompetitionMapper competitionMapper;
-    private final StageMapper stageMapper;
+    private final StageAssembler stageAssembler;
     private final TourMapper tourMapper;
 
     @Override
@@ -61,7 +61,7 @@ class CompetitionFacadeImpl implements CompetitionFacade {
     public Optional<StageDetail> findStageById(Long stageId) {
         Objects.requireNonNull(stageId, STAGE_ID_MUST_NOT_BE_NULL);
         return stageRepository.findById(stageId)
-            .map(stageMapper::toStageDetail);
+            .map(stageAssembler::toDetail);
     }
 
     @Override
@@ -76,10 +76,8 @@ class CompetitionFacadeImpl implements CompetitionFacade {
     @Transactional(readOnly = true)
     public List<StageDetail> findStagesByCompetitionId(Long competitionId) {
         Objects.requireNonNull(competitionId, COMPETITION_ID_MUST_NOT_BE_NULL);
-        return stageRepository.findAllByCompetitionIdOrderBySortPositionAsc(competitionId)
-            .stream()
-            .map(stageMapper::toStageDetail)
-            .toList();
+        List<Stage> stages = stageRepository.findAllByCompetitionIdOrderBySortPositionAsc(competitionId);
+        return stageAssembler.toDetails(stages);
     }
 
     @Override
@@ -151,9 +149,7 @@ class CompetitionFacadeImpl implements CompetitionFacade {
         if (stageIds.isEmpty()) {
             return List.of();
         }
-        return stageRepository.findAllById(stageIds).stream()
-            .map(stageMapper::toStageDetail)
-            .toList();
+        return stageAssembler.toDetails(stageRepository.findAllById(stageIds));
     }
 
     private CompetitionTreeDetail buildTreeDetail(Competition competitionEntity) {
@@ -174,10 +170,10 @@ class CompetitionFacadeImpl implements CompetitionFacade {
                 Tour::getStageId,
                 Collectors.mapping(tourMapper::toTourDetail, Collectors.toList())));
 
-        List<StageTreeDetail> stageTrees = stages.stream()
-            .map(stage -> new StageTreeDetail(
-                stageMapper.toStageDetail(stage),
-                toursByStage.getOrDefault(stage.getId(), Collections.emptyList())))
+        List<StageTreeDetail> stageTrees = stageAssembler.toDetails(stages).stream()
+            .map(stageDetail -> new StageTreeDetail(
+                stageDetail,
+                toursByStage.getOrDefault(stageDetail.id(), Collections.emptyList())))
             .toList();
 
         return new CompetitionTreeDetail(competitionDetail, stageTrees);
@@ -185,9 +181,15 @@ class CompetitionFacadeImpl implements CompetitionFacade {
 
     @Override
     @Transactional(readOnly = true)
-    public List<EnrollmentCompetitionStageDetail> findOpenEnrollmentCompetitions() {
-        List<Competition> openCompetitions =
-            competitionRepository.findAllByCompetitionStatus(CompetitionStatus.ENROLLMENT);
+    public List<EnrollmentCompetitionStageDetail> findOpenEnrollmentCompetitions(
+        String districtCode,
+        Integer participatingGrade) {
+        if (districtCode == null || districtCode.isBlank() || participatingGrade == null) {
+            return List.of();
+        }
+
+        List<Competition> openCompetitions = competitionRepository
+            .findAllByCompetitionStatus(CompetitionStatus.ENROLLMENT);
         if (openCompetitions.isEmpty()) {
             return List.of();
         }
@@ -196,27 +198,39 @@ class CompetitionFacadeImpl implements CompetitionFacade {
             .map(Competition::getId)
             .toList();
 
-        List<Stage> stages = stageRepository
-            .findAllByCompetitionIdInAndScopeInAndStatusOrderBySortPositionAsc(
-                competitionIds,
-                ENROLLMENT_STAGE_SCOPES,
-                StageStatus.SCHEDULED);
+        List<Stage> stages = stageRepository.findMatchingOpenEnrollmentStages(
+            competitionIds,
+            ENROLLMENT_STAGE_SCOPES,
+            StageStatus.SCHEDULED,
+            districtCode.trim(),
+            participatingGrade);
 
-        if (stages.isEmpty()) {
+        return assembleOpenEnrollmentDetails(openCompetitions, stages);
+    }
+
+    private List<EnrollmentCompetitionStageDetail> assembleOpenEnrollmentDetails(
+        List<Competition> openCompetitions,
+        List<Stage> matchingStages) {
+        if (matchingStages.isEmpty()) {
             return List.of();
         }
 
-        Map<Long, Stage> initialStageByCompetitionId = stages.stream()
+        Map<Long, Stage> initialStageByCompetitionId = matchingStages.stream()
             .collect(Collectors.toMap(
                 Stage::getCompetitionId,
-                stage -> stage,
+                Function.identity(),
                 (existing, replacement) -> existing));
 
+        Map<Long, StageDetail> stageDetailByCompetitionId = stageAssembler
+            .toDetails(initialStageByCompetitionId.values())
+            .stream()
+            .collect(Collectors.toMap(StageDetail::competitionId, Function.identity()));
+
         return openCompetitions.stream()
-            .filter(competition -> initialStageByCompetitionId.containsKey(competition.getId()))
+            .filter(competition -> stageDetailByCompetitionId.containsKey(competition.getId()))
             .map(competition -> new EnrollmentCompetitionStageDetail(
                 competitionMapper.toCompetitionDetail(competition),
-                stageMapper.toStageDetail(initialStageByCompetitionId.get(competition.getId()))))
+                stageDetailByCompetitionId.get(competition.getId())))
             .toList();
     }
 }

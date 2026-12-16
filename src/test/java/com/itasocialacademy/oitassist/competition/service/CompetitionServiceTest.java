@@ -37,7 +37,7 @@ import com.itasocialacademy.oitassist.competition.exceptions.CompetitionHierarch
 import com.itasocialacademy.oitassist.competition.exceptions.CompetitionNotFoundException;
 import com.itasocialacademy.oitassist.competition.exceptions.StaleEntityVersionException;
 import com.itasocialacademy.oitassist.competition.mapper.CompetitionMapper;
-import com.itasocialacademy.oitassist.competition.mapper.StageMapper;
+import com.itasocialacademy.oitassist.competition.mapper.StageAssembler;
 import com.itasocialacademy.oitassist.competition.mapper.TourMapper;
 import com.itasocialacademy.oitassist.competition.validation.HierarchyValidator;
 import com.itasocialacademy.oitassist.security.api.interfaces.SecurityFacade;
@@ -71,7 +71,7 @@ class CompetitionServiceTest {
     @Mock
     private CompetitionMapper mapper;
     @Mock
-    private StageMapper stageMapper;
+    private StageAssembler stageAssembler;
     @Mock
     private TourMapper tourMapper;
     @Mock
@@ -460,8 +460,8 @@ class CompetitionServiceTest {
             .thenReturn(List.of(stage1, stage2));
         when(tourRepository.findAllByStageIdInOrderBySortPositionAsc(List.of(10L, 20L)))
             .thenReturn(List.of(tourA, tourB));
-        when(stageMapper.toResponse(stage1)).thenReturn(stage1Response);
-        when(stageMapper.toResponse(stage2)).thenReturn(stage2Response);
+        when(stageAssembler.toResponses(List.of(stage1, stage2)))
+            .thenReturn(List.of(stage1Response, stage2Response));
         when(tourMapper.toResponse(tourA)).thenReturn(tourAResponse);
         when(tourMapper.toResponse(tourB)).thenReturn(tourBResponse);
 
@@ -496,7 +496,9 @@ class CompetitionServiceTest {
         when(stageRepository.findAllByCompetitionIdOrderBySortPositionAsc(1L))
             .thenReturn(List.of(stage1, stage2));
         when(tourRepository.findAllByStageIdInOrderBySortPositionAsc(any())).thenReturn(List.of());
-        when(stageMapper.toResponse(any(Stage.class))).thenReturn(StageResponse.builder().id(1L).title("S").build());
+        when(stageAssembler.toResponses(List.of(stage1, stage2))).thenReturn(List.of(
+            StageResponse.builder().id(10L).title("S1").build(),
+            StageResponse.builder().id(20L).title("S2").build()));
 
         competitionService.getCompetitionTree(1L);
 

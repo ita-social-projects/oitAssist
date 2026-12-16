@@ -21,6 +21,7 @@ import com.itasocialacademy.oitassist.competition.dto.response.StageResponse;
 import com.itasocialacademy.oitassist.competition.exceptions.CompetitionHierarchyValidationException;
 import com.itasocialacademy.oitassist.competition.exceptions.StageNotFoundException;
 import com.itasocialacademy.oitassist.competition.exceptions.StaleEntityVersionException;
+import com.itasocialacademy.oitassist.competition.mapper.StageAssembler;
 import com.itasocialacademy.oitassist.competition.mapper.StageMapper;
 import com.itasocialacademy.oitassist.competition.validation.HierarchyValidator;
 import java.time.ZoneId;
@@ -43,6 +44,8 @@ class StageServiceImplTest {
     private HierarchyValidator validator;
     @Mock
     private StageMapper mapper;
+    @Mock
+    private StageAssembler stageAssembler;
 
     @InjectMocks
     private StageServiceImpl stageService;
@@ -74,7 +77,7 @@ class StageServiceImplTest {
     @Test
     void create_withoutSortPosition_shouldAutoIncrementFromLastStage() {
         CreateStageRequest request = new CreateStageRequest("New Stage", "Desc", start, finish,
-            StageScope.CITY);
+            StageScope.CITY, null, null, null);
 
         Stage mappedEntity = Stage.builder().title("New Stage").scope(StageScope.CITY).build();
         Stage lastStage = Stage.builder().sortPosition((short) 3).build();
@@ -84,17 +87,18 @@ class StageServiceImplTest {
         when(stageRepository.existsByCompetitionIdAndScope(1L, StageScope.CITY)).thenReturn(false);
         when(stageRepository.findTopByCompetitionIdOrderBySortPositionDesc(1L)).thenReturn(Optional.of(lastStage));
         when(stageRepository.save(any(Stage.class))).thenReturn(mappedEntity);
-        when(mapper.toResponse(mappedEntity)).thenReturn(getStageResponse());
+        when(stageAssembler.toResponse(mappedEntity)).thenReturn(getStageResponse());
 
         stageService.create(1L, request);
 
         assertEquals((short) 4, mappedEntity.getSortPosition());
+        verify(validator).validateStageTargeting(mappedEntity);
     }
 
     @Test
     void create_withoutSortPosition_noExistingStages_shouldStartAtOne() {
         CreateStageRequest request = new CreateStageRequest("New Stage", "Desc", start, finish,
-            StageScope.CITY);
+            StageScope.CITY, null, null, null);
 
         Stage mappedEntity = Stage.builder().title("New Stage").scope(StageScope.CITY).build();
 
@@ -103,7 +107,7 @@ class StageServiceImplTest {
         when(stageRepository.existsByCompetitionIdAndScope(1L, StageScope.CITY)).thenReturn(false);
         when(stageRepository.findTopByCompetitionIdOrderBySortPositionDesc(1L)).thenReturn(Optional.empty());
         when(stageRepository.save(any(Stage.class))).thenReturn(mappedEntity);
-        when(mapper.toResponse(mappedEntity)).thenReturn(getStageResponse());
+        when(stageAssembler.toResponse(mappedEntity)).thenReturn(getStageResponse());
 
         stageService.create(1L, request);
 
@@ -113,7 +117,7 @@ class StageServiceImplTest {
     @Test
     void create_duplicateTitle_shouldThrow() {
         CreateStageRequest request = new CreateStageRequest("Regional Stage", "Desc", start, finish,
-            StageScope.CITY);
+            StageScope.CITY, null, null, null);
         Stage mappedEntity = Stage.builder().title("Regional Stage").scope(StageScope.CITY).build();
 
         when(mapper.toEntity(request)).thenReturn(mappedEntity);
@@ -126,7 +130,7 @@ class StageServiceImplTest {
     @Test
     void create_duplicateScope_shouldThrow() {
         CreateStageRequest request = new CreateStageRequest("New Stage", "Desc", start, finish,
-            StageScope.REGIONAL);
+            StageScope.REGIONAL, null, null, null);
         Stage mappedEntity = Stage.builder().title("New Stage").scope(StageScope.REGIONAL).build();
 
         when(mapper.toEntity(request)).thenReturn(mappedEntity);
@@ -143,7 +147,7 @@ class StageServiceImplTest {
     @Test
     void create_duplicateSortPosition_shouldThrow() {
         CreateStageRequest request = new CreateStageRequest("New Stage", "Desc", start, finish,
-            StageScope.CITY);
+            StageScope.CITY, null, null, null);
         Stage mappedEntity = Stage.builder().title("New Stage").scope(StageScope.CITY).sortPosition((short) 1).build();
 
         when(mapper.toEntity(request)).thenReturn(mappedEntity);
@@ -160,7 +164,7 @@ class StageServiceImplTest {
     @Test
     void getById_found_shouldReturnResponseAndCheckVisibility() {
         when(stageRepository.findById(10L)).thenReturn(Optional.of(stage));
-        when(mapper.toResponse(stage)).thenReturn(getStageResponse());
+        when(stageAssembler.toResponse(stage)).thenReturn(getStageResponse());
 
         StageResponse response = stageService.getById(10L);
 
@@ -182,8 +186,8 @@ class StageServiceImplTest {
     void getAllByCompetitionId_shouldReturnMappedList() {
         Stage other = Stage.builder().id(20L).competitionId(1L).build();
         when(stageRepository.findAllByCompetitionIdOrderBySortPositionAsc(1L)).thenReturn(List.of(stage, other));
-        when(mapper.toResponse(stage)).thenReturn(getStageResponse());
-        when(mapper.toResponse(other)).thenReturn(StageResponse.builder().id(20L).build());
+        when(stageAssembler.toResponses(List.of(stage, other)))
+            .thenReturn(List.of(getStageResponse(), StageResponse.builder().id(20L).build()));
 
         List<StageResponse> result = stageService.getAllByCompetitionId(1L);
 
@@ -196,28 +200,32 @@ class StageServiceImplTest {
     @Test
     void update_validRequest_shouldSucceed() {
         UpdateStageRequest request = new UpdateStageRequest("Updated Title", "New desc", start, finish,
-            StageScope.REGIONAL, (short) 2, 1L);
+            StageScope.CITY, (short) 2, 1L, "UA4606", 8, 11);
 
         when(stageRepository.findById(10L)).thenReturn(Optional.of(stage));
         when(stageRepository.findAllByCompetitionIdOrderBySortPositionAsc(1L)).thenReturn(List.of(stage));
         when(stageRepository.save(any(Stage.class))).thenReturn(stage);
-        when(mapper.toResponse(stage)).thenReturn(getStageResponse());
+        when(stageAssembler.toResponse(stage)).thenReturn(getStageResponse());
 
         StageResponse response = stageService.update(1L, 10L, request);
 
         assertNotNull(response);
         assertEquals("Updated Title", stage.getTitle());
         assertEquals((short) 2, stage.getSortPosition());
+        assertEquals("UA4606", stage.getTargetDistrictCode());
+        assertEquals(8, stage.getMinGrade());
+        assertEquals(11, stage.getMaxGrade());
         verify(validator).validateEntityVersion(1L, 1L, Stage.class, 10L);
         verify(validator).validateStageEligibility(1L, 1L);
         verify(validator).validateImmutabilityByCompetitionId(1L);
         verify(validator).validateStageDatesAgainstExistingTours(10L, start, finish);
+        verify(validator).validateStageTargeting(stage);
     }
 
     @Test
     void update_versionMismatch_shouldThrow() {
         UpdateStageRequest request = new UpdateStageRequest("Title", "Desc", start, finish,
-            StageScope.REGIONAL, null, 5L);
+            StageScope.REGIONAL, null, 5L, null, null, null);
 
         when(stageRepository.findById(10L)).thenReturn(Optional.of(stage));
         doThrow(new StaleEntityVersionException(Stage.class, 10L))
@@ -230,7 +238,7 @@ class StageServiceImplTest {
     @Test
     void update_stageNotBelongingToCompetition_shouldThrow() {
         UpdateStageRequest request = new UpdateStageRequest("Title", "Desc", start, finish,
-            StageScope.REGIONAL, null, 1L);
+            StageScope.REGIONAL, null, 1L, null, null, null);
 
         when(stageRepository.findById(10L)).thenReturn(Optional.of(stage));
         doThrow(new CompetitionHierarchyValidationException("Stage does not belong to this competition"))
@@ -244,7 +252,7 @@ class StageServiceImplTest {
     @Test
     void update_duplicateTitleAmongOtherStages_shouldThrow() {
         UpdateStageRequest request = new UpdateStageRequest("Existing Title", "Desc", start, finish,
-            StageScope.REGIONAL, (short) 1, 1L);
+            StageScope.REGIONAL, (short) 1, 1L, null, null, null);
         Stage other = Stage.builder().id(20L).title("Existing Title").scope(StageScope.CITY)
             .sortPosition((short) 9).build();
 
@@ -258,7 +266,7 @@ class StageServiceImplTest {
     @Test
     void update_duplicateScopeAmongOtherStages_shouldThrow() {
         UpdateStageRequest request = new UpdateStageRequest("New Title", "Desc", start, finish,
-            StageScope.CITY, (short) 1, 1L);
+            StageScope.CITY, (short) 1, 1L, null, null, null);
         Stage other = Stage.builder().id(20L).title("Other Title").scope(StageScope.CITY)
             .sortPosition((short) 9).build();
 
@@ -271,7 +279,7 @@ class StageServiceImplTest {
     @Test
     void update_duplicateSortPositionAmongOtherStages_shouldThrow() {
         UpdateStageRequest request = new UpdateStageRequest("New Title", "Desc", start, finish,
-            StageScope.REGIONAL, (short) 9, 1L);
+            StageScope.REGIONAL, (short) 9, 1L, null, null, null);
         Stage other = Stage.builder().id(20L).title("Other Title").scope(StageScope.CITY)
             .sortPosition((short) 9).build();
 
@@ -284,7 +292,7 @@ class StageServiceImplTest {
     @Test
     void update_notFound_shouldThrow() {
         UpdateStageRequest request = new UpdateStageRequest("Title", "Desc", start, finish,
-            StageScope.REGIONAL, null, 1L);
+            StageScope.REGIONAL, null, 1L, null, null, null);
         when(stageRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(StageNotFoundException.class, () -> stageService.update(1L, 99L, request));
@@ -298,7 +306,7 @@ class StageServiceImplTest {
 
         when(stageRepository.findById(10L)).thenReturn(Optional.of(stage));
         when(stageRepository.save(any(Stage.class))).thenReturn(stage);
-        when(mapper.toResponse(stage)).thenReturn(getStageResponse());
+        when(stageAssembler.toResponse(stage)).thenReturn(getStageResponse());
 
         stageService.changeStatus(1L, 10L, request);
 
@@ -314,7 +322,7 @@ class StageServiceImplTest {
 
         when(stageRepository.findById(10L)).thenReturn(Optional.of(stage));
         when(stageRepository.save(any(Stage.class))).thenReturn(stage);
-        when(mapper.toResponse(stage)).thenReturn(getStageResponse());
+        when(stageAssembler.toResponse(stage)).thenReturn(getStageResponse());
 
         stageService.changeStatus(1L, 10L, request);
 

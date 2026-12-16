@@ -11,5 +11,6 @@ import lombok.Builder;
 public record DistrictDetail(
     String code,
     String name,
-    String regionCode) {
+    String regionCode,
+    String regionName) {
 }
