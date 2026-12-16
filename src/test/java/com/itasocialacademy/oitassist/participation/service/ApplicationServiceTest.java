@@ -271,6 +271,74 @@ class ApplicationServiceTest {
         verify(applicationRepository, never()).save(any());
     }
 
+    @Test
+    void userApply_incompleteStudentProfile_shouldThrowUserApplicationRequestException() {
+        when(userFacade.findStudentProfileByUserId(4L)).thenReturn(Optional.empty());
+
+        assertThrows(UserApplicationRequestException.class,
+            () -> applicationService.sendApplicationRequest(2L, 3L));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void userApply_schoolNotFound_shouldThrowUserApplicationRequestException() {
+        when(schoolFacade.findSchoolById(10L)).thenReturn(Optional.empty());
+
+        assertThrows(UserApplicationRequestException.class,
+            () -> applicationService.sendApplicationRequest(2L, 3L));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void userApply_stageNotScheduled_shouldThrowUserApplicationRequestException() {
+        StageDetail inProgressStage = StageDetail.builder()
+            .id(3L)
+            .competitionId(2L)
+            .scope(StageScope.DISTRICT)
+            .status(StageStatus.IN_PROGRESS)
+            .targetDistrictCode("UA4606")
+            .build();
+        when(competitionFacade.findStageById(3L)).thenReturn(Optional.of(inProgressStage));
+
+        assertThrows(UserApplicationRequestException.class,
+            () -> applicationService.sendApplicationRequest(2L, 3L));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void userApply_differentDistrict_shouldThrowUserApplicationRequestException() {
+        StageDetail otherDistrictStage = StageDetail.builder()
+            .id(3L)
+            .competitionId(2L)
+            .scope(StageScope.DISTRICT)
+            .status(StageStatus.SCHEDULED)
+            .targetDistrictCode("UA7406")
+            .build();
+        when(competitionFacade.findStageById(3L)).thenReturn(Optional.of(otherDistrictStage));
+
+        assertThrows(UserApplicationRequestException.class,
+            () -> applicationService.sendApplicationRequest(2L, 3L));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void userApply_gradeOutOfRange_shouldThrowUserApplicationRequestException() {
+        StageDetail seniorStage = StageDetail.builder()
+            .id(3L)
+            .competitionId(2L)
+            .scope(StageScope.CITY)
+            .status(StageStatus.SCHEDULED)
+            .targetDistrictCode("UA4606")
+            .minGrade(10)
+            .maxGrade(11)
+            .build();
+        when(competitionFacade.findStageById(3L)).thenReturn(Optional.of(seniorStage));
+
+        assertThrows(UserApplicationRequestException.class,
+            () -> applicationService.sendApplicationRequest(2L, 3L));
+        verify(applicationRepository, never()).save(any());
+    }
+
     // ---- acceptUserApplication ----
 
     @Test
@@ -957,5 +1025,18 @@ class ApplicationServiceTest {
         assertEquals(response2, result.get(1));
         verify(applicationMapper).toOpenCompetitionEnrollmentResponse(compDetail1, newerApp, false);
         verify(applicationMapper).toOpenCompetitionEnrollmentResponse(compDetail2, null, true);
+    }
+
+    @Test
+    void getOpenCompetitionsForEnrollment_incompleteProfile_shouldReturnEmptyWithoutCallingCompetitionFacade() {
+        Long userId = 10L;
+        when(securityFacade.getCurrentUserId()).thenReturn(Optional.of(userId));
+        when(userFacade.findStudentProfileByUserId(userId)).thenReturn(Optional.empty());
+
+        List<OpenCompetitionEnrollmentResponse> result =
+            applicationService.getOpenCompetitionsForEnrollment();
+
+        assertTrue(result.isEmpty());
+        verifyNoInteractions(schoolFacade, competitionFacade, applicationRepository, participationRepository);
     }
 }

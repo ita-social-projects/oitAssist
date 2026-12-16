@@ -159,6 +159,20 @@ class StageServiceImplTest {
         verify(stageRepository, never()).save(any());
     }
 
+    @Test
+    void create_invalidTargeting_shouldThrowAndNotSave() {
+        CreateStageRequest request = new CreateStageRequest("New Stage", "Desc", start, finish,
+            StageScope.CITY, null, null, null);
+        Stage mappedEntity = Stage.builder().title("New Stage").scope(StageScope.CITY).build();
+
+        when(mapper.toEntity(request)).thenReturn(mappedEntity);
+        doThrow(new CompetitionHierarchyValidationException("Target district code is required"))
+            .when(validator).validateStageTargeting(mappedEntity);
+
+        assertThrows(CompetitionHierarchyValidationException.class, () -> stageService.create(1L, request));
+        verify(stageRepository, never()).save(any());
+    }
+
     // ---- getById ----
 
     @Test

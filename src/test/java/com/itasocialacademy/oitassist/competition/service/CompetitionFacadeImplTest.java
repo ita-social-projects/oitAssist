@@ -164,6 +164,15 @@ class CompetitionFacadeImplTest {
     }
 
     @Test
+    @DisplayName("findOpenEnrollmentCompetitions(district, grade) returns empty when district or grade missing")
+    void findOpenEnrollmentCompetitionsFiltered_missingInput_shouldReturnEmpty() {
+        assertTrue(competitionFacade.findOpenEnrollmentCompetitions(null, 9).isEmpty());
+        assertTrue(competitionFacade.findOpenEnrollmentCompetitions("  ", 9).isEmpty());
+        assertTrue(competitionFacade.findOpenEnrollmentCompetitions("UA4606", null).isEmpty());
+        verifyNoInteractions(competitionRepository, stageRepository, competitionMapper, stageAssembler);
+    }
+
+    @Test
     @DisplayName("findOpenEnrollmentCompetitions(district, grade) queries matching stages and enriches in batch")
     void findOpenEnrollmentCompetitionsFiltered_validInput_shouldFilterAndEnrich() {
         Competition comp1 = Competition.builder().id(1L).competitionStatus(CompetitionStatus.ENROLLMENT).build();
