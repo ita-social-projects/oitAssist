@@ -18,5 +18,11 @@ public record StageResponse(
     Short sortPosition,
     StageScope scope,
     StageStatus status,
-    Long version) {
+    Long version,
+    String targetDistrictCode,
+    String targetDistrictName,
+    String targetRegionCode,
+    String targetRegionName,
+    Integer minGrade,
+    Integer maxGrade) {
 }

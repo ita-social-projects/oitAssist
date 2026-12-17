@@ -2,6 +2,7 @@ package com.itasocialacademy.oitassist.competition.validation;
 
 import com.itasocialacademy.oitassist.competition.dao.enums.CompetitionStatus;
 import com.itasocialacademy.oitassist.competition.dao.enums.ExecutionStatus;
+import com.itasocialacademy.oitassist.competition.dao.enums.StageScope;
 import com.itasocialacademy.oitassist.competition.dao.enums.StageStatus;
 import com.itasocialacademy.oitassist.competition.dao.model.Competition;
 import com.itasocialacademy.oitassist.competition.dao.model.Stage;
@@ -14,6 +15,7 @@ import com.itasocialacademy.oitassist.competition.exceptions.CompetitionNotFound
 import com.itasocialacademy.oitassist.competition.exceptions.StageNotFoundException;
 import com.itasocialacademy.oitassist.competition.exceptions.StaleEntityVersionException;
 import com.itasocialacademy.oitassist.competition.spi.ParticipationInquiryPort;
+import com.itasocialacademy.oitassist.school.api.interfaces.SchoolFacade;
 import com.itasocialacademy.oitassist.security.api.interfaces.SecurityFacade;
 import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManager;
@@ -36,6 +38,7 @@ public class HierarchyValidator {
     private final TourRepository tourRepository;
     private final SecurityFacade securityFacade;
     private final ParticipationInquiryPort participationInquiryPort;
+    private final SchoolFacade schoolFacade;
 
     @PersistenceContext
     private final EntityManager entityManager;
@@ -466,5 +469,61 @@ public class HierarchyValidator {
             throw new CompetitionHierarchyValidationException(
                 "Cannot start stage: Stage with ID: {%s} must contain at least one tour.".formatted(stageId));
         }
+    }
+
+    /**
+     * Validates stage targeting fields ({@code targetDistrictCode},
+     * {@code minGrade}, {@code maxGrade}) against {@code scope}, normalizes
+     * {@code targetDistrictCode} by trimming whitespace, and clears targeting
+     * fields for non-open-enrollment scopes.
+     *
+     * @param stage the stage entity being created or updated
+     */
+    public void validateStageTargeting(Stage stage) {
+        if (isOpenEnrollmentScope(stage.getScope())) {
+            validateOpenEnrollmentTargeting(stage);
+            return;
+        }
+        validateNonOpenEnrollmentTargeting(stage);
+    }
+
+    private void validateOpenEnrollmentTargeting(Stage stage) {
+        String districtCode = stage.getTargetDistrictCode();
+        if (districtCode == null || districtCode.isBlank()) {
+            throw new CompetitionHierarchyValidationException(
+                "Target district code is required for DISTRICT and CITY stages.");
+        }
+
+        String normalizedDistrictCode = districtCode.trim();
+        if (!schoolFacade.existsDistrictByCode(normalizedDistrictCode)) {
+            throw new CompetitionHierarchyValidationException(
+                "District with code '%s' does not exist.".formatted(normalizedDistrictCode));
+        }
+        stage.setTargetDistrictCode(normalizedDistrictCode);
+
+        Integer minGrade = stage.getMinGrade();
+        Integer maxGrade = stage.getMaxGrade();
+        if (minGrade != null && maxGrade != null && minGrade > maxGrade) {
+            throw new CompetitionHierarchyValidationException(
+                "minGrade (%d) cannot be greater than maxGrade (%d).".formatted(minGrade, maxGrade));
+        }
+    }
+
+    private void validateNonOpenEnrollmentTargeting(Stage stage) {
+        if (stage.getTargetDistrictCode() != null && !stage.getTargetDistrictCode().isBlank()) {
+            throw new CompetitionHierarchyValidationException(
+                "Target district code is only allowed for DISTRICT and CITY stages.");
+        }
+        if (stage.getMinGrade() != null || stage.getMaxGrade() != null) {
+            throw new CompetitionHierarchyValidationException(
+                "Grade targeting (minGrade/maxGrade) is only allowed for DISTRICT and CITY stages.");
+        }
+        stage.setTargetDistrictCode(null);
+        stage.setMinGrade(null);
+        stage.setMaxGrade(null);
+    }
+
+    private boolean isOpenEnrollmentScope(StageScope scope) {
+        return scope == StageScope.DISTRICT || scope == StageScope.CITY;
     }
 }

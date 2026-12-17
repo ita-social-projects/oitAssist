@@ -140,4 +140,12 @@ public class UserFacadeImpl implements UserFacade {
     public Optional<StudentProfileDetails> findStudentProfileByUserId(Long userId) {
         return studentProfileService.findStudentProfileDetailsByUserId(userId);
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<StudentProfileDetails> findStudentProfilesByUserIds(Collection<Long> userIds) {
+        return studentProfileService.findStudentProfilesByUserIds(userIds);
+    }
 }

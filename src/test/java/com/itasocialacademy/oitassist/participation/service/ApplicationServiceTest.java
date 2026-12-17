@@ -6,6 +6,7 @@ import com.itasocialacademy.oitassist.competition.api.dto.EnrollmentCompetitionS
 import com.itasocialacademy.oitassist.competition.api.dto.StageDetail;
 import com.itasocialacademy.oitassist.competition.dao.enums.CompetitionStatus;
 import com.itasocialacademy.oitassist.competition.dao.enums.StageScope;
+import com.itasocialacademy.oitassist.competition.dao.enums.StageStatus;
 import com.itasocialacademy.oitassist.competition.exceptions.CompetitionHierarchyValidationException;
 import com.itasocialacademy.oitassist.competition.exceptions.CompetitionNotFoundException;
 import com.itasocialacademy.oitassist.competition.exceptions.StageNotFoundException;
@@ -32,12 +33,14 @@ import com.itasocialacademy.oitassist.participation.mapper.interfaces.ProcessApp
 import com.itasocialacademy.oitassist.participation.mapper.interfaces.UserSummaryMapper;
 import com.itasocialacademy.oitassist.participation.components.scheduler.AfterCommitScheduler;
 import com.itasocialacademy.oitassist.participation.components.sender.AsyncEmailSender;
+import com.itasocialacademy.oitassist.school.api.dto.SchoolDetail;
+import com.itasocialacademy.oitassist.school.api.interfaces.SchoolFacade;
 import com.itasocialacademy.oitassist.security.api.interfaces.SecurityFacade;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.BiFunction;
 
+import com.itasocialacademy.oitassist.user.api.dto.StudentProfileDetails;
 import com.itasocialacademy.oitassist.user.api.dto.UserProfileDetails;
 import com.itasocialacademy.oitassist.user.api.interfaces.UserFacade;
 import org.hibernate.exception.ConstraintViolationException;
@@ -92,6 +95,8 @@ class ApplicationServiceTest {
     private ArgumentCaptor<Application> applicationCaptor;
     @Mock
     private ApplicationDecisionsSaver applicationSaver;
+    @Mock
+    private SchoolFacade schoolFacade;
 
     @InjectMocks
     private ApplicationServiceImpl applicationService;
@@ -116,10 +121,25 @@ class ApplicationServiceTest {
             .id(3L)
             .competitionId(2L)
             .scope(StageScope.DISTRICT)
+            .status(StageStatus.SCHEDULED)
+            .targetDistrictCode("UA4606")
+            .minGrade(8)
+            .maxGrade(11)
+            .build();
+
+        StudentProfileDetails studentProfile = new StudentProfileDetails(4L, 10L, 9, 9, "Коваленко О.М.");
+        SchoolDetail school = SchoolDetail.builder()
+            .id(10L)
+            .districtCode("UA4606")
+            .districtName("Львівський район")
+            .regionCode("UA46")
+            .regionName("Львівська область")
             .build();
 
         lenient().when(competitionFacade.findCompetitionById(2L)).thenReturn(Optional.of(competitionDetail));
         lenient().when(competitionFacade.findStageById(3L)).thenReturn(Optional.of(stageDetail));
+        lenient().when(userFacade.findStudentProfileByUserId(4L)).thenReturn(Optional.of(studentProfile));
+        lenient().when(schoolFacade.findSchoolById(10L)).thenReturn(Optional.of(school));
         lenient().when(userFacade.findProfileById(4L)).thenReturn(Optional.of(
             new UserProfileDetails(4L, "Test", "Test Surname", "test@mail.com")));
         lenient().when(securityFacade.getCurrentUserId()).thenReturn(Optional.of(4L));
@@ -251,6 +271,74 @@ class ApplicationServiceTest {
         verify(applicationRepository, never()).save(any());
     }
 
+    @Test
+    void userApply_incompleteStudentProfile_shouldThrowUserApplicationRequestException() {
+        when(userFacade.findStudentProfileByUserId(4L)).thenReturn(Optional.empty());
+
+        assertThrows(UserApplicationRequestException.class,
+            () -> applicationService.sendApplicationRequest(2L, 3L));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void userApply_schoolNotFound_shouldThrowUserApplicationRequestException() {
+        when(schoolFacade.findSchoolById(10L)).thenReturn(Optional.empty());
+
+        assertThrows(UserApplicationRequestException.class,
+            () -> applicationService.sendApplicationRequest(2L, 3L));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void userApply_stageNotScheduled_shouldThrowUserApplicationRequestException() {
+        StageDetail inProgressStage = StageDetail.builder()
+            .id(3L)
+            .competitionId(2L)
+            .scope(StageScope.DISTRICT)
+            .status(StageStatus.IN_PROGRESS)
+            .targetDistrictCode("UA4606")
+            .build();
+        when(competitionFacade.findStageById(3L)).thenReturn(Optional.of(inProgressStage));
+
+        assertThrows(UserApplicationRequestException.class,
+            () -> applicationService.sendApplicationRequest(2L, 3L));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void userApply_differentDistrict_shouldThrowUserApplicationRequestException() {
+        StageDetail otherDistrictStage = StageDetail.builder()
+            .id(3L)
+            .competitionId(2L)
+            .scope(StageScope.DISTRICT)
+            .status(StageStatus.SCHEDULED)
+            .targetDistrictCode("UA7406")
+            .build();
+        when(competitionFacade.findStageById(3L)).thenReturn(Optional.of(otherDistrictStage));
+
+        assertThrows(UserApplicationRequestException.class,
+            () -> applicationService.sendApplicationRequest(2L, 3L));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void userApply_gradeOutOfRange_shouldThrowUserApplicationRequestException() {
+        StageDetail seniorStage = StageDetail.builder()
+            .id(3L)
+            .competitionId(2L)
+            .scope(StageScope.CITY)
+            .status(StageStatus.SCHEDULED)
+            .targetDistrictCode("UA4606")
+            .minGrade(10)
+            .maxGrade(11)
+            .build();
+        when(competitionFacade.findStageById(3L)).thenReturn(Optional.of(seniorStage));
+
+        assertThrows(UserApplicationRequestException.class,
+            () -> applicationService.sendApplicationRequest(2L, 3L));
+        verify(applicationRepository, never()).save(any());
+    }
+
     // ---- acceptUserApplication ----
 
     @Test
@@ -339,8 +427,8 @@ class ApplicationServiceTest {
 
         assertEquals(2, response.succeeded().size());
         assertTrue(response.failed().isEmpty());
-        ArgumentCaptor<ApplicationDecisionListEvent> eventCaptor =
-            ArgumentCaptor.forClass(ApplicationDecisionListEvent.class);
+        ArgumentCaptor<ApplicationDecisionListEvent> eventCaptor = ArgumentCaptor
+            .forClass(ApplicationDecisionListEvent.class);
         verify(emailSender).sendDecisionEmailList(eventCaptor.capture());
         assertEquals(List.of("a@mail.com", "b@mail.com"),
             eventCaptor.getValue().users().stream().map(UserProfileDetails::email).toList());
@@ -552,8 +640,8 @@ class ApplicationServiceTest {
 
         assertEquals(2, response.succeeded().size());
         assertTrue(response.failed().isEmpty());
-        ArgumentCaptor<ApplicationDecisionListEvent> eventCaptor =
-            ArgumentCaptor.forClass(ApplicationDecisionListEvent.class);
+        ArgumentCaptor<ApplicationDecisionListEvent> eventCaptor = ArgumentCaptor
+            .forClass(ApplicationDecisionListEvent.class);
         verify(emailSender).sendDecisionEmailList(eventCaptor.capture());
         assertEquals(List.of("a@mail.com", "b@mail.com"),
             eventCaptor.getValue().users().stream().map(UserProfileDetails::email).toList());
@@ -816,22 +904,24 @@ class ApplicationServiceTest {
         Page<Application> applicationPage = new PageImpl<>(List.of(candidateApplication), pageable, 1);
         when(applicationRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(applicationPage);
 
-        UserProfileDetails user = new UserProfileDetails(4L, "Test", "Test Surname", "test@mail.com");
-        when(userSummaryMapper.toUserSummary(user))
-            .thenReturn(new UserSummary("Test", "Test Surname", "test@mail.com"));
-        when(enrollmentAssembler.enrichWithUser(any(), any(), any())).thenAnswer(invocation -> {
-            List<Application> apps = invocation.getArgument(0);
-            BiFunction<Application, UserProfileDetails, ApplicationListItemResponse> combiner =
-                invocation.getArgument(2);
-            return apps.stream()
-                .map(app -> combiner.apply(app, user))
-                .toList();
-        });
+        StudentAcademicSummary academicSummary = StudentAcademicSummary.builder()
+            .schoolId(10L)
+            .schoolName("ЛФМЛ")
+            .districtCode("UA4606")
+            .actualGrade(9)
+            .participatingGrade(10)
+            .build();
+        ApplicationListItemResponse expectedItem = new ApplicationListItemResponse(
+            1L, Instant.parse("2026-07-28T10:00:00Z"), RequestStatus.PENDING,
+            new UserSummary("Test", "Test Surname", "test@mail.com"), academicSummary);
+        when(enrollmentAssembler.toApplicationResponses(List.of(candidateApplication)))
+            .thenReturn(List.of(expectedItem));
         Page<ApplicationListItemResponse> result = applicationService.getEnrollmentRequests(2L, 3L, null, pageable);
 
         assertEquals(1, result.getTotalElements());
         assertEquals(1L, result.getContent().getFirst().applicationId());
         assertEquals(RequestStatus.PENDING, result.getContent().getFirst().status());
+        assertEquals(academicSummary, result.getContent().getFirst().studentProfile());
     }
 
     @Test
@@ -874,6 +964,10 @@ class ApplicationServiceTest {
     void getOpenCompetitionsForEnrollment_withCompetitions_shouldMapApplicationAndParticipantStatus() {
         Long userId = 10L;
         when(securityFacade.getCurrentUserId()).thenReturn(Optional.of(userId));
+        StudentProfileDetails profile = new StudentProfileDetails(userId, 10L, 9, 10, "Коваленко О.М.");
+        SchoolDetail school = SchoolDetail.builder().id(10L).districtCode("UA4606").build();
+        when(userFacade.findStudentProfileByUserId(userId)).thenReturn(Optional.of(profile));
+        when(schoolFacade.findSchoolById(10L)).thenReturn(Optional.of(school));
 
         EnrollmentCompetitionStageDetail compDetail1 = EnrollmentCompetitionStageDetail.builder()
             .competition(CompetitionDetail.builder().id(1L).build())
@@ -883,7 +977,8 @@ class ApplicationServiceTest {
             .competition(CompetitionDetail.builder().id(2L).build())
             .stage(StageDetail.builder().id(101L).build())
             .build();
-        when(competitionFacade.findOpenEnrollmentCompetitions()).thenReturn(List.of(compDetail1, compDetail2));
+        when(competitionFacade.findOpenEnrollmentCompetitions("UA4606", 10))
+            .thenReturn(List.of(compDetail1, compDetail2));
 
         Instant now = Instant.now();
         Application olderApp = new Application();
@@ -923,13 +1018,25 @@ class ApplicationServiceTest {
         when(applicationMapper.toOpenCompetitionEnrollmentResponse(compDetail2, null, true))
             .thenReturn(response2);
 
-        List<OpenCompetitionEnrollmentResponse> result =
-            applicationService.getOpenCompetitionsForEnrollment();
+        List<OpenCompetitionEnrollmentResponse> result = applicationService.getOpenCompetitionsForEnrollment();
 
         assertEquals(2, result.size());
         assertEquals(response1, result.get(0));
         assertEquals(response2, result.get(1));
         verify(applicationMapper).toOpenCompetitionEnrollmentResponse(compDetail1, newerApp, false);
         verify(applicationMapper).toOpenCompetitionEnrollmentResponse(compDetail2, null, true);
+    }
+
+    @Test
+    void getOpenCompetitionsForEnrollment_incompleteProfile_shouldReturnEmptyWithoutCallingCompetitionFacade() {
+        Long userId = 10L;
+        when(securityFacade.getCurrentUserId()).thenReturn(Optional.of(userId));
+        when(userFacade.findStudentProfileByUserId(userId)).thenReturn(Optional.empty());
+
+        List<OpenCompetitionEnrollmentResponse> result =
+            applicationService.getOpenCompetitionsForEnrollment();
+
+        assertTrue(result.isEmpty());
+        verifyNoInteractions(schoolFacade, competitionFacade, applicationRepository, participationRepository);
     }
 }

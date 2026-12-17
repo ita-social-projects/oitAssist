@@ -21,10 +21,12 @@ import com.itasocialacademy.oitassist.competition.dao.repository.CompetitionRepo
 import com.itasocialacademy.oitassist.competition.dao.repository.StageRepository;
 import com.itasocialacademy.oitassist.competition.dao.repository.TourRepository;
 import com.itasocialacademy.oitassist.competition.mapper.CompetitionMapper;
-import com.itasocialacademy.oitassist.competition.mapper.StageMapper;
+import com.itasocialacademy.oitassist.competition.mapper.StageAssembler;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -38,8 +40,8 @@ import org.springframework.data.domain.Pageable;
 @ExtendWith(MockitoExtension.class)
 class CompetitionFacadeImplTest {
 
-    private static final Set<CompetitionStatus> STATUSES =
-        Set.of(CompetitionStatus.FINISHED, CompetitionStatus.ARCHIVED);
+    private static final Set<CompetitionStatus> STATUSES = Set.of(CompetitionStatus.FINISHED,
+        CompetitionStatus.ARCHIVED);
     private static final Pageable PAGEABLE = PageRequest.of(0, 10);
 
     @Mock
@@ -55,7 +57,7 @@ class CompetitionFacadeImplTest {
     private StageRepository stageRepository;
 
     @Mock
-    private StageMapper stageMapper;
+    private StageAssembler stageAssembler;
 
     @InjectMocks
     private CompetitionFacadeImpl competitionFacade;
@@ -107,16 +109,16 @@ class CompetitionFacadeImplTest {
             .thenReturn(new PageImpl<>(List.of(competition), PAGEABLE, 1));
         when(competitionMapper.toCompetitionDetail(competition)).thenReturn(detail);
 
-        Page<CompetitionDetail> result =
-            competitionFacade.findCompetitionsByIdsAndStatuses(List.of(1L), STATUSES, PAGEABLE);
+        Page<CompetitionDetail> result = competitionFacade.findCompetitionsByIdsAndStatuses(List.of(1L), STATUSES,
+            PAGEABLE);
 
         assertEquals(List.of(detail), result.getContent());
     }
 
     @Test
     void findCompetitionsByIdsAndStatuses_emptyCompetitionIds_shouldReturnEmptyPageWithoutQuerying() {
-        Page<CompetitionDetail> result =
-            competitionFacade.findCompetitionsByIdsAndStatuses(List.of(), STATUSES, PAGEABLE);
+        Page<CompetitionDetail> result = competitionFacade.findCompetitionsByIdsAndStatuses(List.of(), STATUSES,
+            PAGEABLE);
 
         assertTrue(result.isEmpty());
         assertEquals(PAGEABLE, result.getPageable());
@@ -125,8 +127,8 @@ class CompetitionFacadeImplTest {
 
     @Test
     void findCompetitionsByIdsAndStatuses_emptyStatuses_shouldReturnEmptyPageWithoutQuerying() {
-        Page<CompetitionDetail> result =
-            competitionFacade.findCompetitionsByIdsAndStatuses(List.of(1L), Set.of(), PAGEABLE);
+        Page<CompetitionDetail> result = competitionFacade.findCompetitionsByIdsAndStatuses(List.of(1L), Set.of(),
+            PAGEABLE);
 
         assertTrue(result.isEmpty());
         assertEquals(PAGEABLE, result.getPageable());
@@ -148,30 +150,42 @@ class CompetitionFacadeImplTest {
     }
 
     @Test
+    @DisplayName("findOpenEnrollmentCompetitions returns empty when no competitions in ENROLLMENT status")
     void findOpenEnrollmentCompetitions_noEnrollmentCompetitions_shouldReturnEmptyList() {
         when(competitionRepository.findAllByCompetitionStatus(CompetitionStatus.ENROLLMENT))
             .thenReturn(List.of());
 
-        List<EnrollmentCompetitionStageDetail> result = competitionFacade.findOpenEnrollmentCompetitions();
+        List<EnrollmentCompetitionStageDetail> result = competitionFacade.findOpenEnrollmentCompetitions("UA4606", 9);
 
         assertTrue(result.isEmpty());
         verifyNoInteractions(stageRepository);
         verifyNoInteractions(competitionMapper);
-        verifyNoInteractions(stageMapper);
+        verifyNoInteractions(stageAssembler);
     }
 
     @Test
-    void findOpenEnrollmentCompetitions_validCompetitions_shouldTakeFirstInitialStageAndMapDetail() {
-        Competition competition = Competition.builder()
-            .id(1L)
-            .competitionStatus(CompetitionStatus.ENROLLMENT)
-            .build();
+    @DisplayName("findOpenEnrollmentCompetitions(district, grade) returns empty when district or grade missing")
+    void findOpenEnrollmentCompetitionsFiltered_missingInput_shouldReturnEmpty() {
+        assertTrue(competitionFacade.findOpenEnrollmentCompetitions(null, 9).isEmpty());
+        assertTrue(competitionFacade.findOpenEnrollmentCompetitions("  ", 9).isEmpty());
+        assertTrue(competitionFacade.findOpenEnrollmentCompetitions("UA4606", null).isEmpty());
+        verifyNoInteractions(competitionRepository, stageRepository, competitionMapper, stageAssembler);
+    }
+
+    @Test
+    @DisplayName("findOpenEnrollmentCompetitions(district, grade) queries matching stages and enriches in batch")
+    void findOpenEnrollmentCompetitionsFiltered_validInput_shouldFilterAndEnrich() {
+        Competition comp1 = Competition.builder().id(1L).competitionStatus(CompetitionStatus.ENROLLMENT).build();
+        Competition comp2 = Competition.builder().id(2L).competitionStatus(CompetitionStatus.ENROLLMENT).build();
         Stage firstStage = Stage.builder()
             .id(10L)
             .competitionId(1L)
             .sortPosition((short) 1)
             .scope(StageScope.DISTRICT)
             .status(StageStatus.SCHEDULED)
+            .targetDistrictCode("UA4606")
+            .minGrade(8)
+            .maxGrade(11)
             .build();
         Stage secondStage = Stage.builder()
             .id(11L)
@@ -179,9 +193,9 @@ class CompetitionFacadeImplTest {
             .sortPosition((short) 2)
             .scope(StageScope.CITY)
             .status(StageStatus.SCHEDULED)
+            .targetDistrictCode("UA4606")
             .build();
-
-        CompetitionDetail competitionDetail = CompetitionDetail.builder()
+        CompetitionDetail compDetail = CompetitionDetail.builder()
             .id(1L)
             .competitionStatus(CompetitionStatus.ENROLLMENT)
             .build();
@@ -189,23 +203,32 @@ class CompetitionFacadeImplTest {
             .id(10L)
             .competitionId(1L)
             .scope(StageScope.DISTRICT)
+            .targetDistrictCode("UA4606")
+            .targetDistrictName("Львівський район")
+            .targetRegionCode("UA46")
+            .targetRegionName("Львівська область")
             .build();
 
         when(competitionRepository.findAllByCompetitionStatus(CompetitionStatus.ENROLLMENT))
-            .thenReturn(List.of(competition));
-        when(stageRepository.findAllByCompetitionIdInAndScopeInAndStatusOrderBySortPositionAsc(
-            List.of(1L), Set.of(StageScope.DISTRICT, StageScope.CITY), StageStatus.SCHEDULED))
+            .thenReturn(List.of(comp1, comp2));
+        when(stageRepository.findMatchingOpenEnrollmentStages(
+            List.of(1L, 2L),
+            Set.of(StageScope.DISTRICT, StageScope.CITY),
+            StageStatus.SCHEDULED,
+            "UA4606",
+            9))
             .thenReturn(List.of(firstStage, secondStage));
-        when(competitionMapper.toCompetitionDetail(competition)).thenReturn(competitionDetail);
-        when(stageMapper.toStageDetail(firstStage)).thenReturn(stageDetail);
+        when(stageAssembler.toDetails(org.mockito.ArgumentMatchers.<Collection<Stage>>argThat(
+            stages -> stages.size() == 1 && stages.contains(firstStage))))
+            .thenReturn(List.of(stageDetail));
+        when(competitionMapper.toCompetitionDetail(comp1)).thenReturn(compDetail);
 
-        List<EnrollmentCompetitionStageDetail> result = competitionFacade.findOpenEnrollmentCompetitions();
+        List<EnrollmentCompetitionStageDetail> result = competitionFacade.findOpenEnrollmentCompetitions("  UA4606  ",
+            9);
 
         assertEquals(1, result.size());
-        assertEquals(competitionDetail, result.get(0).competition());
+        assertEquals(compDetail, result.get(0).competition());
         assertEquals(stageDetail, result.get(0).stage());
-        verify(competitionMapper).toCompetitionDetail(competition);
-        verify(stageMapper).toStageDetail(firstStage);
         verifyNoInteractions(tourRepository);
     }
 
@@ -245,8 +268,7 @@ class CompetitionFacadeImplTest {
         StageDetail firstDetail = StageDetail.builder().id(1L).build();
         StageDetail secondDetail = StageDetail.builder().id(2L).build();
         when(stageRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(first, second));
-        when(stageMapper.toStageDetail(first)).thenReturn(firstDetail);
-        when(stageMapper.toStageDetail(second)).thenReturn(secondDetail);
+        when(stageAssembler.toDetails(List.of(first, second))).thenReturn(List.of(firstDetail, secondDetail));
 
         List<StageDetail> result = competitionFacade.findStagesByIds(List.of(1L, 2L));
 
@@ -258,13 +280,13 @@ class CompetitionFacadeImplTest {
         List<StageDetail> result = competitionFacade.findStagesByIds(List.of());
 
         assertTrue(result.isEmpty());
-        verifyNoInteractions(stageRepository, stageMapper);
+        verifyNoInteractions(stageRepository, stageAssembler);
     }
 
     @Test
     void findStagesByIds_nullIds_shouldThrowNullPointerException() {
         assertThrows(NullPointerException.class, () -> competitionFacade.findStagesByIds(null));
-        verifyNoInteractions(stageRepository, stageMapper);
+        verifyNoInteractions(stageRepository, stageAssembler);
     }
 
     private static CompetitionTourView view(Long competitionId, Long tourId) {

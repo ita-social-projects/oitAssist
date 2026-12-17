@@ -10,7 +10,6 @@ import com.itasocialacademy.oitassist.participation.dao.model.Participation;
 import com.itasocialacademy.oitassist.participation.dao.repository.ParticipationRepository;
 import com.itasocialacademy.oitassist.participation.dao.specification.ParticipationSpecification;
 import com.itasocialacademy.oitassist.participation.mapper.UserEnrollmentAssembler;
-import com.itasocialacademy.oitassist.participation.mapper.interfaces.UserSummaryMapper;
 import com.itasocialacademy.oitassist.participation.service.interfaces.ParticipationService;
 import com.itasocialacademy.oitassist.user.api.interfaces.UserFacade;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +27,6 @@ public class ParticipationServiceImpl implements ParticipationService {
     private final CompetitionFacade competitionFacade;
     private final UserFacade userFacade;
     private final UserEnrollmentAssembler enrollmentAssembler;
-    private final UserSummaryMapper userSummaryMapper;
 
     @Override
     public Page<ParticipationListItemResponse> getParticipationList(
@@ -56,12 +54,8 @@ public class ParticipationServiceImpl implements ParticipationService {
             ParticipationSpecification.hasCompetitionAndStage(competitionId, stageId)
                 .and(ParticipationSpecification.userIdIn(filterIds)),
             pageable);
-        List<ParticipationListItemResponse> responses = enrollmentAssembler.enrichWithUser(
-            participations.toList(), Participation::getUserId,
-            (participation, user) -> new ParticipationListItemResponse(
-                participation.getId(),
-                participation.getUserId(),
-                userSummaryMapper.toUserSummary(user)));
+        List<ParticipationListItemResponse> responses =
+            enrollmentAssembler.toParticipationResponses(participations.toList());
 
         return new PageImpl<>(responses, pageable, participations.getTotalElements());
     }

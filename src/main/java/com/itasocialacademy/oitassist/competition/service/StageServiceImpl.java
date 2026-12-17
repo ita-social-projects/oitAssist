@@ -9,6 +9,7 @@ import com.itasocialacademy.oitassist.competition.dto.request.UpdateStageRequest
 import com.itasocialacademy.oitassist.competition.dto.response.StageResponse;
 import com.itasocialacademy.oitassist.competition.exceptions.CompetitionHierarchyValidationException;
 import com.itasocialacademy.oitassist.competition.exceptions.StageNotFoundException;
+import com.itasocialacademy.oitassist.competition.mapper.StageAssembler;
 import com.itasocialacademy.oitassist.competition.mapper.StageMapper;
 import com.itasocialacademy.oitassist.competition.service.interfaces.StageService;
 import com.itasocialacademy.oitassist.competition.validation.HierarchyValidator;
@@ -23,6 +24,7 @@ public class StageServiceImpl implements StageService {
     private final StageRepository stageRepository;
     private final HierarchyValidator validator;
     private final StageMapper mapper;
+    private final StageAssembler stageAssembler;
 
     @Override
     @Transactional
@@ -32,6 +34,7 @@ public class StageServiceImpl implements StageService {
 
         Stage stage = mapper.toEntity(request);
         stage.setCompetitionId(competitionId);
+        validator.validateStageTargeting(stage);
 
         if (stageRepository.existsByCompetitionIdAndTitle(competitionId, stage.getTitle())) {
             throw new CompetitionHierarchyValidationException("Stage title already exists in this competition.");
@@ -54,7 +57,7 @@ public class StageServiceImpl implements StageService {
                 .orElse(null);
             stage.setSortPosition(lastStage != null ? (short) (lastStage.getSortPosition() + 1) : 1);
         }
-        return mapper.toResponse(stageRepository.save(stage));
+        return stageAssembler.toResponse(stageRepository.save(stage));
     }
 
     @Override
@@ -64,17 +67,15 @@ public class StageServiceImpl implements StageService {
             .orElseThrow(() -> new StageNotFoundException(stageId));
 
         validator.checkVisibilityAccess(stage.getCompetitionId());
-        return mapper.toResponse(stage);
+        return stageAssembler.toResponse(stage);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<StageResponse> getAllByCompetitionId(Long competitionId) {
         validator.checkVisibilityAccess(competitionId);
-        return stageRepository.findAllByCompetitionIdOrderBySortPositionAsc(competitionId)
-            .stream()
-            .map(mapper::toResponse)
-            .toList();
+        return stageAssembler.toResponses(
+            stageRepository.findAllByCompetitionIdOrderBySortPositionAsc(competitionId));
     }
 
     @Override
@@ -95,6 +96,10 @@ public class StageServiceImpl implements StageService {
         stage.setDateStart(request.dateStart());
         stage.setDateFinish(request.dateFinish());
         stage.setScope(request.scope());
+        stage.setTargetDistrictCode(request.targetDistrictCode());
+        stage.setMinGrade(request.minGrade());
+        stage.setMaxGrade(request.maxGrade());
+        validator.validateStageTargeting(stage);
 
         if (request.sortPosition() != null) {
             stage.setSortPosition(request.sortPosition());
@@ -118,7 +123,7 @@ public class StageServiceImpl implements StageService {
                 }
             });
 
-        return mapper.toResponse(stageRepository.save(stage));
+        return stageAssembler.toResponse(stageRepository.save(stage));
     }
 
     @Override
@@ -142,7 +147,7 @@ public class StageServiceImpl implements StageService {
 
         stage.setStatus(request.status());
 
-        return mapper.toResponse(stageRepository.save(stage));
+        return stageAssembler.toResponse(stageRepository.save(stage));
     }
 
     @Override

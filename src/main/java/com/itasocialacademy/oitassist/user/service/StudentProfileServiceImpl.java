@@ -17,6 +17,9 @@ import com.itasocialacademy.oitassist.user.exceptions.UserAuthorizationException
 import com.itasocialacademy.oitassist.user.exceptions.UserNotFoundException;
 import com.itasocialacademy.oitassist.user.mapper.StudentProfileMapper;
 import com.itasocialacademy.oitassist.user.service.interfaces.StudentProfileService;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -74,6 +77,24 @@ public class StudentProfileServiceImpl implements StudentProfileService {
     @Transactional(readOnly = true)
     public Optional<StudentProfileDetails> findStudentProfileDetailsByUserId(Long userId) {
         return studentProfileRepository.findById(userId).map(studentProfileMapper::toDetails);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StudentProfileDetails> findStudentProfilesByUserIds(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> validIds = userIds.stream()
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+        if (validIds.isEmpty()) {
+            return List.of();
+        }
+        return studentProfileRepository.findAllById(validIds).stream()
+            .map(studentProfileMapper::toDetails)
+            .toList();
     }
 
     private Long getCurrentUserIdOrThrow() {

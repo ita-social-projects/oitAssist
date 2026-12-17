@@ -108,12 +108,19 @@ public interface CompetitionFacade {
     Map<Long, List<Long>> findTourIdsByCompetitionIds(Collection<Long> competitionIds);
 
     /**
-     * Retrieves all competitions currently open for enrollment along with their
-     * eligible entry-level stage (DISTRICT or CITY).
+     * Retrieves competitions currently open for enrollment whose entry-level stage
+     * ({@code DISTRICT} or {@code CITY} in {@code SCHEDULED} status) matches the
+     * student's district and participating grade.
      *
-     * @return a list of open enrollment competition stage details
+     * @param districtCode       student's school district KATOTTG code
+     * @param participatingGrade student's participating grade (1..11)
+     * @return matching open enrollment competition stage details enriched with
+     *         district/region names, or an empty list if inputs are missing or no
+     *         stages match
      */
-    List<EnrollmentCompetitionStageDetail> findOpenEnrollmentCompetitions();
+    List<EnrollmentCompetitionStageDetail> findOpenEnrollmentCompetitions(
+        String districtCode,
+        Integer participatingGrade);
 
     /**
      * Retrieves competitions by their IDs.
