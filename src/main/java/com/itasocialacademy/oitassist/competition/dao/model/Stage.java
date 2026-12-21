@@ -43,4 +43,13 @@ public class Stage extends CompetitionEvent {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private StageStatus status = StageStatus.SCHEDULED;
+
+    @Column(name = "target_district_code", length = 10)
+    private String targetDistrictCode;
+
+    @Column(name = "min_grade")
+    private Integer minGrade;
+
+    @Column(name = "max_grade")
+    private Integer maxGrade;
 }

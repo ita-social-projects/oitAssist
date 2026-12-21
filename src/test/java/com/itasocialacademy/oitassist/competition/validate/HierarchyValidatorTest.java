@@ -2,6 +2,7 @@ package com.itasocialacademy.oitassist.competition.validate;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.itasocialacademy.oitassist.competition.dao.enums.CompetitionStatus;
 import com.itasocialacademy.oitassist.competition.dao.enums.ExecutionStatus;
+import com.itasocialacademy.oitassist.competition.dao.enums.StageScope;
 import com.itasocialacademy.oitassist.competition.dao.enums.StageStatus;
 import com.itasocialacademy.oitassist.competition.dao.model.Competition;
 import com.itasocialacademy.oitassist.competition.dao.model.Stage;
@@ -24,6 +26,7 @@ import com.itasocialacademy.oitassist.competition.exceptions.StageNotFoundExcept
 import com.itasocialacademy.oitassist.competition.exceptions.StaleEntityVersionException;
 import com.itasocialacademy.oitassist.competition.spi.ParticipationInquiryPort;
 import com.itasocialacademy.oitassist.competition.validation.HierarchyValidator;
+import com.itasocialacademy.oitassist.school.api.interfaces.SchoolFacade;
 import com.itasocialacademy.oitassist.security.api.interfaces.SecurityFacade;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -54,6 +57,8 @@ class HierarchyValidatorTest {
     private TourRepository tourRepository;
     @Mock
     private ParticipationInquiryPort participationSPI;
+    @Mock
+    private SchoolFacade schoolFacade;
     @Mock
     private EntityManager entityManager;
     @Mock
@@ -837,5 +842,96 @@ class HierarchyValidatorTest {
         when(tourRepository.existsByStageId(anyLong())).thenReturn(false);
         assertThrows(CompetitionHierarchyValidationException.class,
             () -> validator.validateStageHasAtLeastOneTour(1L));
+    }
+
+    // ---- validateStageTargeting ----
+
+    @ParameterizedTest
+    @CsvSource({"DISTRICT", "CITY"})
+    void validateStageTargeting_openScopeWithValidDistrictAndNullGrades_shouldPassAndTrimCode(StageScope scope) {
+        Stage stage = Stage.builder()
+            .scope(scope)
+            .targetDistrictCode("  UA4606  ")
+            .build();
+        when(schoolFacade.existsDistrictByCode("UA4606")).thenReturn(true);
+
+        assertDoesNotThrow(() -> validator.validateStageTargeting(stage));
+        assertEquals("UA4606", stage.getTargetDistrictCode());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "8, 11",
+        "9, 9",
+        "1, 11"
+    })
+    void validateStageTargeting_openScopeWithValidGradeRange_shouldPass(Integer minGrade, Integer maxGrade) {
+        Stage stage = Stage.builder()
+            .scope(StageScope.CITY)
+            .targetDistrictCode("UA4606")
+            .minGrade(minGrade)
+            .maxGrade(maxGrade)
+            .build();
+        when(schoolFacade.existsDistrictByCode("UA4606")).thenReturn(true);
+
+        assertDoesNotThrow(() -> validator.validateStageTargeting(stage));
+    }
+
+    @Test
+    void validateStageTargeting_openScopeWithNullOrBlankDistrict_shouldThrow() {
+        Stage nullDistrict = Stage.builder().scope(StageScope.DISTRICT).targetDistrictCode(null).build();
+        Stage blankDistrict = Stage.builder().scope(StageScope.CITY).targetDistrictCode("   ").build();
+
+        assertThrows(CompetitionHierarchyValidationException.class,
+            () -> validator.validateStageTargeting(nullDistrict));
+        assertThrows(CompetitionHierarchyValidationException.class,
+            () -> validator.validateStageTargeting(blankDistrict));
+    }
+
+    @Test
+    void validateStageTargeting_openScopeWithNonExistentDistrict_shouldThrow() {
+        Stage stage = Stage.builder().scope(StageScope.CITY).targetDistrictCode("UA9999").build();
+        when(schoolFacade.existsDistrictByCode("UA9999")).thenReturn(false);
+
+        assertThrows(CompetitionHierarchyValidationException.class,
+            () -> validator.validateStageTargeting(stage));
+    }
+
+    @Test
+    void validateStageTargeting_openScopeWithMinGreaterThanMax_shouldThrow() {
+        Stage stage = Stage.builder()
+            .scope(StageScope.DISTRICT)
+            .targetDistrictCode("UA4606")
+            .minGrade(10)
+            .maxGrade(8)
+            .build();
+        when(schoolFacade.existsDistrictByCode("UA4606")).thenReturn(true);
+
+        assertThrows(CompetitionHierarchyValidationException.class,
+            () -> validator.validateStageTargeting(stage));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"REGIONAL", "NATIONAL", "FOREIGN", "OPEN"})
+    void validateStageTargeting_nonOpenScopeWithDistrictCode_shouldThrow(StageScope scope) {
+        Stage stage = Stage.builder()
+            .scope(scope)
+            .targetDistrictCode("UA4606")
+            .build();
+
+        assertThrows(CompetitionHierarchyValidationException.class,
+            () -> validator.validateStageTargeting(stage));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"REGIONAL", "NATIONAL", "FOREIGN", "OPEN"})
+    void validateStageTargeting_nonOpenScopeWithOnlyMinOrMaxGrade_shouldThrow(StageScope scope) {
+        Stage minOnly = Stage.builder().scope(scope).minGrade(8).build();
+        Stage maxOnly = Stage.builder().scope(scope).maxGrade(11).build();
+
+        assertThrows(CompetitionHierarchyValidationException.class,
+            () -> validator.validateStageTargeting(minOnly));
+        assertThrows(CompetitionHierarchyValidationException.class,
+            () -> validator.validateStageTargeting(maxOnly));
     }
 }

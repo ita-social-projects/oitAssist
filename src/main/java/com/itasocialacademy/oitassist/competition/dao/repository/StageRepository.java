@@ -36,10 +36,22 @@ public interface StageRepository extends JpaRepository<Stage, Long> {
      */
     List<Stage> findAllByCompetitionIdOrderBySortPositionAsc(Long competitionId);
 
-    List<Stage> findAllByCompetitionIdInAndScopeInAndStatusOrderBySortPositionAsc(
-        Collection<Long> competitionIds,
-        Collection<StageScope> scopes,
-        StageStatus status);
+    @Query("""
+        SELECT s FROM Stage s
+        WHERE s.competitionId IN :competitionIds
+          AND s.scope IN :scopes
+          AND s.status = :status
+          AND s.targetDistrictCode = :districtCode
+          AND (s.minGrade IS NULL OR :participatingGrade >= s.minGrade)
+          AND (s.maxGrade IS NULL OR :participatingGrade <= s.maxGrade)
+        ORDER BY s.sortPosition ASC
+        """)
+    List<Stage> findMatchingOpenEnrollmentStages(
+        @Param("competitionIds") Collection<Long> competitionIds,
+        @Param("scopes") Collection<StageScope> scopes,
+        @Param("status") StageStatus status,
+        @Param("districtCode") String districtCode,
+        @Param("participatingGrade") Integer participatingGrade);
 
     /**
      * Find the stage with the maximum sort_position within the Competition.

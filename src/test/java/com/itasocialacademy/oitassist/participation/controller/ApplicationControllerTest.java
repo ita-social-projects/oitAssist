@@ -324,7 +324,7 @@ class ApplicationControllerTest extends ControllerUnitTest<ApplicationController
     void getEnrollmentRequests_shouldReturnOkWithPagedResults() throws Exception {
         ApplicationListItemResponse item = new ApplicationListItemResponse(
             1L, Instant.parse("2026-07-28T10:00:00Z"), RequestStatus.PENDING,
-            new UserSummary("Test", "Test Surname", "test@mail.com"));
+            new UserSummary("Test", "Test Surname", "test@mail.com"), null);
 
         Page<ApplicationListItemResponse> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
 

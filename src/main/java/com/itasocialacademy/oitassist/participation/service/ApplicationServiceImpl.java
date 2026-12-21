@@ -6,6 +6,7 @@ import com.itasocialacademy.oitassist.competition.api.dto.EnrollmentCompetitionS
 import com.itasocialacademy.oitassist.competition.api.dto.StageDetail;
 import com.itasocialacademy.oitassist.competition.dao.enums.CompetitionStatus;
 import com.itasocialacademy.oitassist.competition.dao.enums.StageScope;
+import com.itasocialacademy.oitassist.competition.dao.enums.StageStatus;
 import com.itasocialacademy.oitassist.competition.exceptions.CompetitionHierarchyValidationException;
 import com.itasocialacademy.oitassist.competition.exceptions.CompetitionNotFoundException;
 import com.itasocialacademy.oitassist.competition.exceptions.StageNotFoundException;
@@ -32,11 +33,13 @@ import com.itasocialacademy.oitassist.participation.mapper.UserEnrollmentAssembl
 import com.itasocialacademy.oitassist.participation.mapper.interfaces.ApplicationMapper;
 import com.itasocialacademy.oitassist.participation.mapper.ParticipationMapper;
 import com.itasocialacademy.oitassist.participation.mapper.interfaces.ProcessApplicationMapper;
-import com.itasocialacademy.oitassist.participation.mapper.interfaces.UserSummaryMapper;
 import com.itasocialacademy.oitassist.participation.components.scheduler.AfterCommitScheduler;
 import com.itasocialacademy.oitassist.participation.components.sender.AsyncEmailSender;
 import com.itasocialacademy.oitassist.participation.service.interfaces.ApplicationService;
+import com.itasocialacademy.oitassist.school.api.dto.SchoolDetail;
+import com.itasocialacademy.oitassist.school.api.interfaces.SchoolFacade;
 import com.itasocialacademy.oitassist.security.api.interfaces.SecurityFacade;
+import com.itasocialacademy.oitassist.user.api.dto.StudentProfileDetails;
 import com.itasocialacademy.oitassist.user.api.dto.UserProfileDetails;
 import com.itasocialacademy.oitassist.user.api.interfaces.UserFacade;
 import com.itasocialacademy.oitassist.user.exceptions.UserNotFoundException;
@@ -74,8 +77,8 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final UserFacade userFacade;
     private final AfterCommitScheduler scheduler;
     private final UserEnrollmentAssembler enrollmentAssembler;
-    private final UserSummaryMapper userSummaryMapper;
     private final ApplicationDecisionsSaver applicationSaver;
+    private final SchoolFacade schoolFacade;
 
     @Override
     @Transactional
@@ -300,13 +303,8 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .and(ApplicationSpecification.userIdIn(filterIds))
                 .and(ApplicationSpecification.hasStatus(PENDING_STATUS)),
             pageable);
-        List<ApplicationListItemResponse> responses = enrollmentAssembler.enrichWithUser(
-            applications.toList(), Application::getUserId,
-            (application, user) -> new ApplicationListItemResponse(
-                application.getId(),
-                application.getIssuedAt(),
-                application.getStatus(),
-                userSummaryMapper.toUserSummary(user)));
+        List<ApplicationListItemResponse> responses =
+            enrollmentAssembler.toApplicationResponses(applications.toList());
         return new PageImpl<>(responses, pageable, applications.getTotalElements());
     }
 
@@ -315,8 +313,21 @@ public class ApplicationServiceImpl implements ApplicationService {
     public List<OpenCompetitionEnrollmentResponse> getOpenCompetitionsForEnrollment() {
         Long currentUserId = getCurrentUserIdOrThrow();
 
-        List<EnrollmentCompetitionStageDetail> openCompetitions =
-            competitionFacade.findOpenEnrollmentCompetitions();
+        Optional<StudentProfileDetails> studentProfile = userFacade.findStudentProfileByUserId(currentUserId);
+
+        if (studentProfile.isEmpty()) {
+            return List.of();
+        }
+
+        Optional<SchoolDetail> school = schoolFacade.findSchoolById(studentProfile.get().schoolId());
+
+        if (school.isEmpty()) {
+            return List.of();
+        }
+
+        List<EnrollmentCompetitionStageDetail> openCompetitions = competitionFacade.findOpenEnrollmentCompetitions(
+            school.get().districtCode(), studentProfile.get().participatingGrade());
+
         if (openCompetitions.isEmpty()) {
             return List.of();
         }
@@ -325,8 +336,7 @@ public class ApplicationServiceImpl implements ApplicationService {
             .map(item -> item.stage().id())
             .toList();
 
-        List<Application> userApplications =
-            applicationRepository.findByIssuedByAndStageIdIn(currentUserId, stageIds);
+        List<Application> userApplications = applicationRepository.findByIssuedByAndStageIdIn(currentUserId, stageIds);
         Map<Long, Application> applicationByStageId = userApplications.stream()
             .collect(Collectors.toMap(
                 Application::getStageId,
@@ -334,11 +344,10 @@ public class ApplicationServiceImpl implements ApplicationService {
                 (existing, replacement) -> existing.getIssuedAt().isAfter(replacement.getIssuedAt()) ? existing
                     : replacement));
 
-        Set<Long> participatingStageIds =
-            participationRepository.findAllByUserIdAndStageIdIn(currentUserId, stageIds)
-                .stream()
-                .map(Participation::getStageId)
-                .collect(Collectors.toSet());
+        Set<Long> participatingStageIds = participationRepository.findAllByUserIdAndStageIdIn(currentUserId, stageIds)
+            .stream()
+            .map(Participation::getStageId)
+            .collect(Collectors.toSet());
 
         return openCompetitions.stream()
             .map(item -> applicationMapper.toOpenCompetitionEnrollmentResponse(
@@ -349,9 +358,42 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     private void validateUserCanApply(Long userId, Long competitionId, Long stageId) {
+        StudentProfileDetails profile = getStudentProfileOrThrow(userId);
+        SchoolDetail school = getSchoolOrThrow(profile.schoolId());
         validateNoPendingApplication(userId, competitionId, stageId);
         validateUserDoesNotAlreadyParticipate(userId, competitionId, stageId);
-        validateCompetitionAndStageInfoForApplying(competitionId, stageId);
+        StageDetail stageDetail = validateCompetitionAndStageInfoForApplying(competitionId, stageId);
+        validateStageTargetingForStudent(stageDetail, school, profile);
+    }
+
+    private StudentProfileDetails getStudentProfileOrThrow(Long userId) {
+        return userFacade.findStudentProfileByUserId(userId)
+            .orElseThrow(() -> new UserApplicationRequestException(
+                "Student profile (school and grade) must be completed before applying for a competition"));
+    }
+
+    private SchoolDetail getSchoolOrThrow(Long schoolId) {
+        return schoolFacade.findSchoolById(schoolId)
+            .orElseThrow(() -> new UserApplicationRequestException(
+                "School from your student profile was not found. Please update your student profile"));
+    }
+
+    private void validateStageTargetingForStudent(
+        StageDetail stageDetail,
+        SchoolDetail school,
+        StudentProfileDetails profile) {
+        if (stageDetail.targetDistrictCode() == null
+            || !stageDetail.targetDistrictCode().equals(school.districtCode())) {
+            throw new UserApplicationRequestException("The specified stage is not available for your district");
+        }
+
+        Integer grade = profile.participatingGrade();
+        boolean belowMin = stageDetail.minGrade() != null && grade < stageDetail.minGrade();
+        boolean aboveMax = stageDetail.maxGrade() != null && grade > stageDetail.maxGrade();
+        if (belowMin || aboveMax) {
+            throw new UserApplicationRequestException(
+                "The specified stage is not available for your participating grade");
+        }
     }
 
     private void validateNoPendingApplication(Long userId, Long competitionId, Long stageId) {
@@ -375,7 +417,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         }
     }
 
-    private void validateCompetitionAndStageInfoForApplying(Long competitionId, Long stageId) {
+    private StageDetail validateCompetitionAndStageInfoForApplying(Long competitionId, Long stageId) {
         CompetitionDetail competitionDetail = getCompetitionInfoOrThrow(competitionId);
         StageDetail stageDetail = getStageInfoOrThrow(stageId);
         validateHierarchy(competitionId, stageDetail);
@@ -385,6 +427,10 @@ public class ApplicationServiceImpl implements ApplicationService {
         if (stageDetail.scope() != StageScope.DISTRICT && stageDetail.scope() != StageScope.CITY) {
             throw new UserApplicationRequestException("The specified stage cannot be enrolled");
         }
+        if (stageDetail.status() != StageStatus.SCHEDULED) {
+            throw new UserApplicationRequestException("The specified stage is not open for enrollment");
+        }
+        return stageDetail;
     }
 
     private void validateCompetitionAndStageInfo(Long competitionId, Long stageId) {
@@ -504,8 +550,8 @@ public class ApplicationServiceImpl implements ApplicationService {
         Long expectedCompetitionId = applications.getFirst().getCompetitionId();
         Long expectedStageId = applications.getFirst().getStageId();
 
-        boolean allMatch =
-            applications.stream().allMatch(app -> Objects.equals(app.getCompetitionId(), expectedCompetitionId)
+        boolean allMatch = applications.stream()
+            .allMatch(app -> Objects.equals(app.getCompetitionId(), expectedCompetitionId)
                 && Objects.equals(app.getStageId(), expectedStageId));
 
         if (!allMatch) {

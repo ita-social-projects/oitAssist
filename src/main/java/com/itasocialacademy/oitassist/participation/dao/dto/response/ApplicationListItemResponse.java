@@ -9,5 +9,6 @@ public record ApplicationListItemResponse(
     @Schema(description = "Unique identifier of the request", example = "1") Long applicationId,
     @Schema(description = "Request creation date", example = "2026-06-07T09:50:30Z") Instant issuedAt,
     @Schema(description = "Current request status", example = "PENDING") RequestStatus status,
-    UserSummary user) {
+    UserSummary user,
+    StudentAcademicSummary studentProfile) {
 }

@@ -9,6 +9,7 @@ import com.itasocialacademy.oitassist.competition.exceptions.CompetitionHierarch
 import com.itasocialacademy.oitassist.competition.exceptions.CompetitionNotFoundException;
 import com.itasocialacademy.oitassist.competition.exceptions.StageNotFoundException;
 import com.itasocialacademy.oitassist.participation.dao.dto.response.ParticipationListItemResponse;
+import com.itasocialacademy.oitassist.participation.dao.dto.response.StudentAcademicSummary;
 import com.itasocialacademy.oitassist.participation.dao.dto.response.UserSummary;
 import com.itasocialacademy.oitassist.participation.dao.model.Participation;
 import com.itasocialacademy.oitassist.participation.dao.repository.ParticipationRepository;
@@ -101,22 +102,23 @@ class ParticipationServiceTest {
         Page<Participation> participationPage = new PageImpl<>(List.of(candidateParticipation), pageable, 1);
         when(participationRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(participationPage);
 
-        UserProfileDetails user = new UserProfileDetails(4L, "Test", "Test Surname", "test@mail.com");
-        when(userSummaryMapper.toUserSummary(user))
-            .thenReturn(new UserSummary("Test", "Test Surname", "test@mail.com"));
-        when(enrollmentAssembler.enrichWithUser(any(), any(), any())).thenAnswer(invocation -> {
-            List<Participation> apps = invocation.getArgument(0);
-            BiFunction<Participation, UserProfileDetails, ParticipationListItemResponse> combiner =
-                invocation.getArgument(2);
-            return apps.stream()
-                .map(app -> combiner.apply(app, user))
-                .toList();
-        });
+        StudentAcademicSummary academicSummary = StudentAcademicSummary.builder()
+            .schoolId(10L)
+            .schoolName("ЛФМЛ")
+            .districtCode("UA4606")
+            .actualGrade(9)
+            .participatingGrade(10)
+            .build();
+        ParticipationListItemResponse expectedItem = new ParticipationListItemResponse(
+            1L, 4L, new UserSummary("Test", "Test Surname", "test@mail.com"), academicSummary);
+        when(enrollmentAssembler.toParticipationResponses(List.of(candidateParticipation)))
+            .thenReturn(List.of(expectedItem));
         Page<ParticipationListItemResponse> result = participationService.getParticipationList(2L, 3L, null, pageable);
 
         assertEquals(1, result.getTotalElements());
         assertEquals(1L, result.getContent().getFirst().participationId());
         assertEquals(4L, result.getContent().getFirst().studentId());
+        assertEquals(academicSummary, result.getContent().getFirst().studentProfile());
     }
 
     @Test
@@ -179,13 +181,10 @@ class ParticipationServiceTest {
         Page<Participation> participationPage = new PageImpl<>(List.of(matched), pageable, 1);
         when(participationRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(participationPage);
 
-        UserProfileDetails user = new UserProfileDetails(4L, "Test", "Surname", "test@mail.com");
-        when(enrollmentAssembler.enrichWithUser(any(), any(), any())).thenAnswer(invocation -> {
-            List<Participation> items = invocation.getArgument(0);
-            BiFunction<Participation, UserProfileDetails, ParticipationListItemResponse> combiner =
-                invocation.getArgument(2);
-            return items.stream().map(p -> combiner.apply(p, user)).toList();
-        });
+        ParticipationListItemResponse expectedItem = new ParticipationListItemResponse(
+            9L, 4L, new UserSummary("Test", "Surname", "test@mail.com"), null);
+        when(enrollmentAssembler.toParticipationResponses(List.of(matched)))
+            .thenReturn(List.of(expectedItem));
 
         Page<ParticipationListItemResponse> result =
             participationService.getParticipationList(2L, 3L, "test", pageable);

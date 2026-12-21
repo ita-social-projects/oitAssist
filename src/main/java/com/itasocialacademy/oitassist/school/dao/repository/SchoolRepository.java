@@ -1,6 +1,8 @@
 package com.itasocialacademy.oitassist.school.dao.repository;
 
 import com.itasocialacademy.oitassist.school.dao.model.School;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,4 +22,7 @@ public interface SchoolRepository extends JpaRepository<School, Long> {
 
     @EntityGraph(attributePaths = {"district", "district.region"})
     Optional<School> findDetailedById(Long id);
+
+    @EntityGraph(attributePaths = {"district", "district.region"})
+    List<School> findAllDetailedByIdIn(Collection<Long> ids);
 }

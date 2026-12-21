@@ -1,6 +1,7 @@
 package com.itasocialacademy.oitassist.competition.api.dto;
 
 import com.itasocialacademy.oitassist.competition.dao.enums.StageScope;
+import com.itasocialacademy.oitassist.competition.dao.enums.StageStatus;
 import java.time.ZonedDateTime;
 import lombok.Builder;
 
@@ -19,5 +20,12 @@ public record StageDetail(
     Short sortPosition,
     StageScope scope,
     Long createdBy,
-    Long updatedBy) {
+    Long updatedBy,
+    StageStatus status,
+    String targetDistrictCode,
+    String targetDistrictName,
+    String targetRegionCode,
+    String targetRegionName,
+    Integer minGrade,
+    Integer maxGrade) {
 }

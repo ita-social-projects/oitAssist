@@ -26,6 +26,8 @@ import com.itasocialacademy.oitassist.user.exceptions.UserAuthorizationException
 import com.itasocialacademy.oitassist.user.exceptions.UserNotFoundException;
 import com.itasocialacademy.oitassist.user.mapper.StudentProfileMapper;
 import com.itasocialacademy.oitassist.user.service.StudentProfileServiceImpl;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -261,6 +263,32 @@ class StudentProfileServiceImplTest {
 
         assertThat(result).isEmpty();
         verifyNoInteractions(studentProfileMapper);
+    }
+
+    @Test
+    @DisplayName("Should return empty list when userIds collection is null, empty, or contains only nulls")
+    void findStudentProfilesByUserIds_ShouldReturnEmpty_WhenNullOrEmpty() {
+        assertThat(studentProfileService.findStudentProfilesByUserIds(null)).isEmpty();
+        assertThat(studentProfileService.findStudentProfilesByUserIds(List.of())).isEmpty();
+        assertThat(studentProfileService.findStudentProfilesByUserIds(Arrays.asList(null, null))).isEmpty();
+        verifyNoInteractions(studentProfileRepository, studentProfileMapper);
+    }
+
+    @Test
+    @DisplayName("Should deduplicate, filter nulls, and return mapped StudentProfileDetails")
+    void findStudentProfilesByUserIds_ShouldReturnMappedDetails_WhenValidIdsProvided() {
+        StudentProfile profile = buildProfile();
+        StudentProfileDetails details = new StudentProfileDetails(USER_ID, SCHOOL_ID, 9, 10, "Іваненко Олена Петрівна");
+
+        when(studentProfileRepository.findAllById(List.of(USER_ID))).thenReturn(List.of(profile));
+        when(studentProfileMapper.toDetails(profile)).thenReturn(details);
+
+        List<StudentProfileDetails> result = studentProfileService.findStudentProfilesByUserIds(
+            Arrays.asList(USER_ID, null, USER_ID));
+
+        assertThat(result).containsExactly(details);
+        verify(studentProfileRepository).findAllById(List.of(USER_ID));
+        verify(studentProfileMapper).toDetails(profile);
     }
 
     private StudentProfile buildProfile() {
