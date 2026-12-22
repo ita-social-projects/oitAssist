@@ -42,7 +42,7 @@ public class UserScoreServiceImpl implements UserScoreService {
         List<TaskAssignmentDetailDTO> assignments =
             taskAssignmentFacade.findAssignmentsByTourIds(competitionByTour.keySet());
 
-        Map<Long, Integer> maxScores = sumMaxPoints(assignments, competitionByTour);
+        Map<Long, Double> maxScores = sumMaxPoints(assignments, competitionByTour);
         Map<Long, Double> scores = sumUserScores(userId, assignments, competitionByTour);
 
         return competitionIds.stream()
@@ -51,7 +51,7 @@ public class UserScoreServiceImpl implements UserScoreService {
                 Function.identity(),
                 competitionId -> new CompetitionScore(
                     scores.getOrDefault(competitionId, 0.0),
-                    maxScores.getOrDefault(competitionId, 0))));
+                    maxScores.getOrDefault(competitionId, 0.0))));
     }
 
     private Map<Long, Long> toCompetitionByTour(Map<Long, List<Long>> tourIdsByCompetition) {
@@ -61,12 +61,12 @@ public class UserScoreServiceImpl implements UserScoreService {
         return competitionByTour;
     }
 
-    private Map<Long, Integer> sumMaxPoints(
+    private Map<Long, Double> sumMaxPoints(
         List<TaskAssignmentDetailDTO> assignments, Map<Long, Long> competitionByTour) {
         return assignments.stream()
             .collect(Collectors.groupingBy(
                 assignment -> competitionByTour.get(assignment.tourId()),
-                Collectors.summingInt(TaskAssignmentDetailDTO::maxPoints)));
+                Collectors.summingDouble(TaskAssignmentDetailDTO::maxPoints)));
     }
 
     private Map<Long, Double> sumUserScores(

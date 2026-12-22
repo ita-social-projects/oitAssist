@@ -33,7 +33,7 @@ class CompetitionHistoryServiceTest {
     private static final Long USER_ID = 4L;
     private static final Set<CompetitionStatus> HISTORY_STATUSES =
         Set.of(CompetitionStatus.FINISHED, CompetitionStatus.ARCHIVED);
-    private static final CompetitionScore SCORE = new CompetitionScore(28.5, 45);
+    private static final CompetitionScore SCORE = new CompetitionScore(28.5, 45.0);
 
     @Mock
     private SecurityFacade securityFacade;
@@ -151,7 +151,7 @@ class CompetitionHistoryServiceTest {
             .thenReturn(new PageImpl<>(List.of(competitionDetail, otherDetail), pageable, 2));
         when(evaluationFacade.getUserScores(USER_ID, List.of(2L, 3L))).thenReturn(Map.of(2L, SCORE));
         when(mapper.toResponse(competitionDetail, SCORE)).thenReturn(historyResponse);
-        when(mapper.toResponse(otherDetail, new CompetitionScore(0.0, 0))).thenReturn(otherResponse);
+        when(mapper.toResponse(otherDetail, new CompetitionScore(0.0, 0.0))).thenReturn(otherResponse);
 
         Page<CompetitionHistoryResponse> result = historyService.getHistory(USER_ID, pageable);
 

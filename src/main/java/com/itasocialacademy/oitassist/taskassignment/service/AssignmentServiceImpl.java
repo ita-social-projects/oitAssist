@@ -164,9 +164,6 @@ public class AssignmentServiceImpl implements AssignmentService {
         if (request.visibility() != null) {
             assignment.setVisibility(request.visibility());
         }
-        if (request.maxPoints() != null) {
-            assignment.setMaxPoints(request.maxPoints());
-        }
         if (request.requirements() != null) {
             assignment.setRequirements(taskAssignmentMapper.toRequirements(request.requirements()));
         }
@@ -224,7 +221,6 @@ public class AssignmentServiceImpl implements AssignmentService {
             .taskBodyId(createdTask.id())
             .tourId(tour.id())
             .visibility(request.visibility() != null ? request.visibility() : AssignmentVisibility.HIDDEN)
-            .maxPoints(request.maxPoints())
             .requirements(taskAssignmentMapper.toRequirements(request.requirements()))
             .build();
 

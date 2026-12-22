@@ -56,9 +56,9 @@ class UserScoreServiceImplTest {
             .thenReturn(Map.of(COMPETITION_ID, List.of(FIRST_TOUR_ID, SECOND_TOUR_ID)));
         when(taskAssignmentFacade.findAssignmentsByTourIds(Set.of(FIRST_TOUR_ID, SECOND_TOUR_ID)))
             .thenReturn(List.of(
-                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10),
-                assignment(SECOND_ASSIGNMENT_ID, FIRST_TOUR_ID, 15),
-                assignment(THIRD_ASSIGNMENT_ID, SECOND_TOUR_ID, 20)));
+                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10.0),
+                assignment(SECOND_ASSIGNMENT_ID, FIRST_TOUR_ID, 15.0),
+                assignment(THIRD_ASSIGNMENT_ID, SECOND_TOUR_ID, 20.0)));
         when(submissionFacade.getUserSubmissionsByTaskAssignmentIds(
             USER_ID, Set.of(FIRST_ASSIGNMENT_ID, SECOND_ASSIGNMENT_ID, THIRD_ASSIGNMENT_ID)))
             .thenReturn(List.of(
@@ -69,7 +69,7 @@ class UserScoreServiceImplTest {
 
         Map<Long, CompetitionScore> result = userScoreService.getUserScores(USER_ID, competitionIds);
 
-        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(28.5, 45)), result);
+        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(28.5, 45.0)), result);
     }
 
     @Test
@@ -79,15 +79,15 @@ class UserScoreServiceImplTest {
             .thenReturn(Map.of(COMPETITION_ID, List.of(FIRST_TOUR_ID)));
         when(taskAssignmentFacade.findAssignmentsByTourIds(Set.of(FIRST_TOUR_ID)))
             .thenReturn(List.of(
-                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10),
-                assignment(SECOND_ASSIGNMENT_ID, FIRST_TOUR_ID, 15)));
+                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10.0),
+                assignment(SECOND_ASSIGNMENT_ID, FIRST_TOUR_ID, 15.0)));
         when(submissionFacade.getUserSubmissionsByTaskAssignmentIds(USER_ID, FIRST_TOUR_ASSIGNMENT_IDS))
             .thenReturn(List.of(submission(201L, FIRST_ASSIGNMENT_ID)));
         when(evaluationRepository.findAllBySubmissionIdIn(List.of(201L))).thenReturn(List.of());
 
         Map<Long, CompetitionScore> result = userScoreService.getUserScores(USER_ID, competitionIds);
 
-        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(0.0, 25)), result);
+        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(0.0, 25.0)), result);
     }
 
     @Test
@@ -97,8 +97,8 @@ class UserScoreServiceImplTest {
             .thenReturn(Map.of(COMPETITION_ID, List.of(FIRST_TOUR_ID)));
         when(taskAssignmentFacade.findAssignmentsByTourIds(Set.of(FIRST_TOUR_ID)))
             .thenReturn(List.of(
-                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10),
-                assignment(SECOND_ASSIGNMENT_ID, FIRST_TOUR_ID, 15)));
+                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10.0),
+                assignment(SECOND_ASSIGNMENT_ID, FIRST_TOUR_ID, 15.0)));
         when(submissionFacade.getUserSubmissionsByTaskAssignmentIds(USER_ID, FIRST_TOUR_ASSIGNMENT_IDS))
             .thenReturn(List.of(
                 submission(201L, FIRST_ASSIGNMENT_ID),
@@ -108,7 +108,7 @@ class UserScoreServiceImplTest {
 
         Map<Long, CompetitionScore> result = userScoreService.getUserScores(USER_ID, competitionIds);
 
-        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(5.0, 25)), result);
+        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(5.0, 25.0)), result);
     }
 
     @Test
@@ -118,14 +118,14 @@ class UserScoreServiceImplTest {
             .thenReturn(Map.of(COMPETITION_ID, List.of(FIRST_TOUR_ID)));
         when(taskAssignmentFacade.findAssignmentsByTourIds(Set.of(FIRST_TOUR_ID)))
             .thenReturn(List.of(
-                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10),
-                assignment(SECOND_ASSIGNMENT_ID, FIRST_TOUR_ID, 15)));
+                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10.0),
+                assignment(SECOND_ASSIGNMENT_ID, FIRST_TOUR_ID, 15.0)));
         when(submissionFacade.getUserSubmissionsByTaskAssignmentIds(USER_ID, FIRST_TOUR_ASSIGNMENT_IDS))
             .thenReturn(List.of());
 
         Map<Long, CompetitionScore> result = userScoreService.getUserScores(USER_ID, competitionIds);
 
-        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(0.0, 25)), result);
+        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(0.0, 25.0)), result);
         verifyNoInteractions(evaluationRepository);
     }
 
@@ -138,8 +138,8 @@ class UserScoreServiceImplTest {
                 OTHER_COMPETITION_ID, List.of(OTHER_TOUR_ID)));
         when(taskAssignmentFacade.findAssignmentsByTourIds(Set.of(FIRST_TOUR_ID, OTHER_TOUR_ID)))
             .thenReturn(List.of(
-                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10),
-                assignment(OTHER_ASSIGNMENT_ID, OTHER_TOUR_ID, 30)));
+                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10.0),
+                assignment(OTHER_ASSIGNMENT_ID, OTHER_TOUR_ID, 30.0)));
         when(submissionFacade.getUserSubmissionsByTaskAssignmentIds(
             USER_ID, Set.of(FIRST_ASSIGNMENT_ID, OTHER_ASSIGNMENT_ID)))
             .thenReturn(List.of(
@@ -151,8 +151,8 @@ class UserScoreServiceImplTest {
         Map<Long, CompetitionScore> result = userScoreService.getUserScores(USER_ID, competitionIds);
 
         assertEquals(Map.of(
-            COMPETITION_ID, new CompetitionScore(8.5, 10),
-            OTHER_COMPETITION_ID, new CompetitionScore(25.0, 30)), result);
+            COMPETITION_ID, new CompetitionScore(8.5, 10.0),
+            OTHER_COMPETITION_ID, new CompetitionScore(25.0, 30.0)), result);
     }
 
     @Test
@@ -164,8 +164,8 @@ class UserScoreServiceImplTest {
                 OTHER_COMPETITION_ID, List.of(OTHER_TOUR_ID)));
         when(taskAssignmentFacade.findAssignmentsByTourIds(Set.of(FIRST_TOUR_ID, OTHER_TOUR_ID)))
             .thenReturn(List.of(
-                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10),
-                assignment(OTHER_ASSIGNMENT_ID, OTHER_TOUR_ID, 30)));
+                assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10.0),
+                assignment(OTHER_ASSIGNMENT_ID, OTHER_TOUR_ID, 30.0)));
         when(submissionFacade.getUserSubmissionsByTaskAssignmentIds(
             USER_ID, Set.of(FIRST_ASSIGNMENT_ID, OTHER_ASSIGNMENT_ID)))
             .thenReturn(List.of(submission(201L, FIRST_ASSIGNMENT_ID)));
@@ -175,8 +175,8 @@ class UserScoreServiceImplTest {
         Map<Long, CompetitionScore> result = userScoreService.getUserScores(USER_ID, competitionIds);
 
         assertEquals(Map.of(
-            COMPETITION_ID, new CompetitionScore(8.5, 10),
-            OTHER_COMPETITION_ID, new CompetitionScore(0.0, 30)), result);
+            COMPETITION_ID, new CompetitionScore(8.5, 10.0),
+            OTHER_COMPETITION_ID, new CompetitionScore(0.0, 30.0)), result);
     }
 
     @Test
@@ -186,7 +186,7 @@ class UserScoreServiceImplTest {
 
         Map<Long, CompetitionScore> result = userScoreService.getUserScores(USER_ID, competitionIds);
 
-        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(0.0, 0)), result);
+        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(0.0, 0.0)), result);
     }
 
     @Test
@@ -195,11 +195,11 @@ class UserScoreServiceImplTest {
         when(competitionFacade.findTourIdsByCompetitionIds(competitionIds))
             .thenReturn(Map.of(COMPETITION_ID, List.of(FIRST_TOUR_ID)));
         when(taskAssignmentFacade.findAssignmentsByTourIds(Set.of(FIRST_TOUR_ID)))
-            .thenReturn(List.of(assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10)));
+            .thenReturn(List.of(assignment(FIRST_ASSIGNMENT_ID, FIRST_TOUR_ID, 10.0)));
 
         Map<Long, CompetitionScore> result = userScoreService.getUserScores(USER_ID, competitionIds);
 
-        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(0.0, 10)), result);
+        assertEquals(Map.of(COMPETITION_ID, new CompetitionScore(0.0, 10.0)), result);
     }
 
     @Test
@@ -225,7 +225,7 @@ class UserScoreServiceImplTest {
             () -> userScoreService.getUserScores(USER_ID, null));
     }
 
-    private static TaskAssignmentDetailDTO assignment(Long id, Long tourId, Integer maxPoints) {
+    private static TaskAssignmentDetailDTO assignment(Long id, Long tourId, Double maxPoints) {
         return new TaskAssignmentDetailDTO(id, null, tourId, null, maxPoints, null);
     }
 

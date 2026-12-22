@@ -7,12 +7,15 @@ import com.itasocialacademy.oitassist.competition.exceptions.TourNotFoundExcepti
 import com.itasocialacademy.oitassist.core.enums.ErrorCode;
 import com.itasocialacademy.oitassist.core.exceptions.AuthorizationException;
 import com.itasocialacademy.oitassist.core.exceptions.ValidationException;
+import com.itasocialacademy.oitassist.evaluation.api.dto.CriterionMark;
 import com.itasocialacademy.oitassist.evaluation.api.dto.EvaluationResponse;
 import com.itasocialacademy.oitassist.evaluation.api.dto.FileLink;
 import com.itasocialacademy.oitassist.evaluation.api.dto.SubmissionForReview;
 import com.itasocialacademy.oitassist.evaluation.api.dto.TaskFileLink;
 import com.itasocialacademy.oitassist.evaluation.api.dto.TaskReviewResponse;
 import com.itasocialacademy.oitassist.evaluation.dao.model.Evaluation;
+import com.itasocialacademy.oitassist.evaluation.dao.model.EvaluationCriterionScore;
+import com.itasocialacademy.oitassist.evaluation.dao.repository.EvaluationCriterionScoreRepository;
 import com.itasocialacademy.oitassist.evaluation.dao.repository.EvaluationRepository;
 import com.itasocialacademy.oitassist.evaluation.service.interfaces.ReviewService;
 import com.itasocialacademy.oitassist.filemanager.api.FileManagerFacade;
@@ -25,10 +28,14 @@ import com.itasocialacademy.oitassist.submission.api.dto.SubmissionDetail;
 import com.itasocialacademy.oitassist.task.api.TaskBodyFacade;
 import com.itasocialacademy.oitassist.task.api.dto.TaskBodyDetail;
 import com.itasocialacademy.oitassist.taskassignment.api.TaskAssignmentFacade;
+import com.itasocialacademy.oitassist.taskassignment.api.dto.CriterionDetailDTO;
 import com.itasocialacademy.oitassist.taskassignment.api.dto.TaskAssignmentDetailDTO;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,10 +46,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ReviewServiceImpl implements ReviewService {
-    private static final int MIN_SCORE = 0;
+    private static final double MIN_MARK = 0.0;
+    private static final double MAX_MARK = 1.0;
     private static final String UNKNOWN_EMAIL = "unknown";
 
     private final EvaluationRepository evaluationRepository;
+    private final EvaluationCriterionScoreRepository criterionScoreRepository;
     private final SubmissionFacade submissionFacade;
     private final TaskAssignmentFacade taskAssignmentFacade;
     private final CompetitionFacade competitionFacade;
@@ -52,11 +61,12 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional
-    public EvaluationResponse evaluate(Long submissionId, Double score, String comment) {
+    public EvaluationResponse evaluate(Long submissionId, List<CriterionMark> marks, String comment) {
         Long juryId = securityFacade.getCurrentUserId()
             .orElseThrow(() -> new AuthorizationException(
                 "Not authenticated", ErrorCode.ACCESS_DENIED));
         String juryEmail = securityFacade.getCurrentUserEmail().orElse(UNKNOWN_EMAIL);
+        log.debug("Jury {} ({}) evaluates submission {}", juryId, juryEmail, submissionId);
 
         SubmissionDetail submission = submissionFacade.getSubmissionById(submissionId);
 
@@ -67,28 +77,45 @@ public class ReviewServiceImpl implements ReviewService {
                     ErrorCode.TASK_ASSIGNMENT_NOT_FOUND));
 
         validateTourInEvaluationPhase(assignment.tourId());
-        validateScore(score, assignment.maxPoints());
+
+        Map<Long, CriterionDetailDTO> criteria = taskAssignmentFacade
+            .findCriteriaByAssignmentId(assignment.id()).stream()
+            .flatMap(group -> group.criteria().stream())
+            .collect(Collectors.toMap(CriterionDetailDTO::id, Function.identity()));
+        Map<Long, Double> newMarks = validateMarks(marks, criteria.keySet());
+        double score = calculateScore(newMarks, criteria);
 
         Evaluation evaluation = evaluationRepository.findBySubmissionId(submissionId)
-            .orElse(null);
-
-        if (evaluation == null) {
-            evaluation = Evaluation.builder()
-                .submissionId(submissionId)
-                .score(score)
-                .comment(comment)
-                .build();
-            log.info("Jury {} ({}) set score {} for submission {}",
-                juryId, juryEmail, score, submissionId);
-        } else {
-            log.info("Jury {} ({}) changed score {} -> {} for submission {}",
-                juryId, juryEmail, evaluation.getScore(), score, submissionId);
-            evaluation.setScore(score);
-            evaluation.setComment(comment);
-        }
-
+            .orElseGet(() -> Evaluation.builder().submissionId(submissionId).build());
+        evaluation.setScore(score);
+        evaluation.setComment(comment);
         Evaluation saved = evaluationRepository.save(evaluation);
-        return new EvaluationResponse(saved.getSubmissionId(), saved.getScore(), saved.getComment());
+
+        Map<Long, EvaluationCriterionScore> existing = criterionScoreRepository
+            .findAllByEvaluationId(saved.getId()).stream()
+            .collect(Collectors.toMap(EvaluationCriterionScore::getCriterionId, Function.identity()));
+
+        List<EvaluationCriterionScore> toSave = new ArrayList<>();
+        newMarks.forEach((criterionId, mark) -> {
+            EvaluationCriterionScore current = existing.get(criterionId);
+            Double oldMark = current != null ? current.getMark() : null;
+            if (current == null) {
+                current = EvaluationCriterionScore.builder()
+                    .evaluationId(saved.getId()).criterionId(criterionId).build();
+            }
+            if (!mark.equals(oldMark)) {
+                log.info("Jury {} ({}) changed mark {} -> {} for criterion {} of submission {}",
+                    juryId, juryEmail, oldMark, mark, criterionId, submissionId);
+            }
+            current.setMark(mark);
+            toSave.add(current);
+        });
+        criterionScoreRepository.saveAll(toSave);
+
+        log.info("Jury {} ({}) set score {} for submission {}", juryId, juryEmail, score, submissionId);
+
+        return new EvaluationResponse(saved.getSubmissionId(), saved.getScore(), saved.getComment(),
+            toCriterionMarks(newMarks));
     }
 
     @Override
@@ -130,22 +157,35 @@ public class ReviewServiceImpl implements ReviewService {
             .stream()
             .collect(Collectors.toMap(Evaluation::getSubmissionId, evaluation -> evaluation));
 
+        Map<Long, Long> evaluationIdBySubmission = evaluations.values().stream()
+            .collect(Collectors.toMap(Evaluation::getSubmissionId, Evaluation::getId));
+        Map<Long, List<CriterionMark>> marksByEvaluation = criterionScoreRepository
+            .findAllByEvaluationIdIn(evaluationIdBySubmission.values()).stream()
+            .collect(Collectors.groupingBy(EvaluationCriterionScore::getEvaluationId,
+                Collectors.mapping(s -> new CriterionMark(s.getCriterionId(), s.getMark()), Collectors.toList())));
+
         List<SubmissionForReview> submissions = submissionDetails.stream()
-            .map(detail -> toSubmissionForReview(detail, evaluations, filesBySubmission))
+            .map(detail -> toSubmissionForReview(
+                detail, evaluations, filesBySubmission, marksByEvaluation))
             .toList();
 
         log.info("Jury {} ({}) requested task assignment {} for review",
             juryId, juryEmail, taskAssignmentId);
 
         return new TaskReviewResponse(
-            taskAssignmentId, taskTitle, assignment.maxPoints(), taskFiles, submissions);
+            taskAssignmentId, taskTitle, assignment.maxPoints(),
+            taskAssignmentFacade.findCriteriaByAssignmentId(taskAssignmentId), taskFiles, submissions);
     }
 
     private SubmissionForReview toSubmissionForReview(
         SubmissionDetail detail,
         Map<Long, Evaluation> evaluations,
-        Map<Long, List<FileDetailsDTO>> filesBySubmission) {
+        Map<Long, List<FileDetailsDTO>> filesBySubmission,
+        Map<Long, List<CriterionMark>> marksByEvaluation) {
         Evaluation evaluation = evaluations.get(detail.id());
+        List<CriterionMark> marks = evaluation != null
+            ? marksByEvaluation.getOrDefault(evaluation.getId(), List.of())
+            : List.of();
         List<FileLink> files = filesBySubmission
             .getOrDefault(detail.id(), List.of())
             .stream()
@@ -155,6 +195,7 @@ public class ReviewServiceImpl implements ReviewService {
             detail.id(),
             evaluation != null ? evaluation.getScore() : null,
             evaluation != null ? evaluation.getComment() : null,
+            marks,
             files);
     }
 
@@ -178,12 +219,49 @@ public class ReviewServiceImpl implements ReviewService {
         }
     }
 
-    private void validateScore(Double score, Integer maxPoints) {
-        int max = maxPoints != null ? maxPoints : 0;
-        if (score == null || !Double.isFinite(score) || score < MIN_SCORE || score > max) {
+    /**
+     * Checks that there is exactly one finite mark in [0, 1] for every criterion
+     * and nothing else.
+     */
+    private Map<Long, Double> validateMarks(List<CriterionMark> marks, Set<Long> criterionIds) {
+        if (criterionIds.isEmpty()) {
             throw new ValidationException(
-                "Score must be between %d and %d".formatted(MIN_SCORE, max),
-                ErrorCode.COMMON_VALIDATION_FAILED);
+                "Task assignment has no evaluation criteria", ErrorCode.COMMON_VALIDATION_FAILED);
         }
+        Map<Long, Double> result = new LinkedHashMap<>();
+        for (CriterionMark criterionMark : marks == null ? List.<CriterionMark>of() : marks) {
+            Long criterionId = criterionMark == null ? null : criterionMark.criterionId();
+            Double mark = criterionMark == null ? null : criterionMark.mark();
+            if (criterionId == null || !criterionIds.contains(criterionId)) {
+                throw new ValidationException(
+                    "Unknown criterion: " + criterionId, ErrorCode.COMMON_VALIDATION_FAILED);
+            }
+            if (mark == null || !Double.isFinite(mark) || mark < MIN_MARK || mark > MAX_MARK) {
+                throw new ValidationException(
+                    "Mark must be between %s and %s".formatted(MIN_MARK, MAX_MARK),
+                    ErrorCode.COMMON_VALIDATION_FAILED);
+            }
+            if (result.put(criterionId, mark) != null) {
+                throw new ValidationException(
+                    "Duplicate mark for criterion " + criterionId, ErrorCode.COMMON_VALIDATION_FAILED);
+            }
+        }
+        if (!result.keySet().containsAll(criterionIds)) {
+            throw new ValidationException(
+                "A mark is required for every criterion", ErrorCode.COMMON_VALIDATION_FAILED);
+        }
+        return result;
+    }
+
+    private double calculateScore(Map<Long, Double> marks, Map<Long, CriterionDetailDTO> criteria) {
+        return marks.entrySet().stream()
+            .mapToDouble(entry -> criteria.get(entry.getKey()).weight() * entry.getValue())
+            .sum();
+    }
+
+    private List<CriterionMark> toCriterionMarks(Map<Long, Double> marks) {
+        return marks.entrySet().stream()
+            .map(entry -> new CriterionMark(entry.getKey(), entry.getValue()))
+            .toList();
     }
 }

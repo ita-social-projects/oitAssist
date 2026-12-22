@@ -23,11 +23,6 @@ public record CreateAndAssignTaskRequestDTO(
         requiredMode = Schema.RequiredMode.NOT_REQUIRED) AssignmentVisibility visibility,
 
     @Schema(
-        description = "Maximum points that can be earned for this assignment",
-        example = "25",
-        requiredMode = Schema.RequiredMode.REQUIRED) @NotNull @Min(1) @Max(120) Integer maxPoints,
-
-    @Schema(
         description = "Requirements and constraints for submitted files",
         requiredMode = Schema.RequiredMode.REQUIRED) @NotNull @Valid TaskRequirementsRequestDTO requirements) {
 }

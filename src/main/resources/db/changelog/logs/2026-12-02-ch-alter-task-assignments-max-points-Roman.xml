@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="alter-task-assignments-max-points-to-double" author="Roman">
+        <comment>
+            max_points is now calculated as the sum of criterion weights, which are
+            decimal. A new assignment has no criteria yet, so zero must be allowed.
+        </comment>
+
+        <modifyDataType tableName="task_assignments"
+                        columnName="max_points"
+                        newDataType="DOUBLE PRECISION"/>
+
+        <sql>
+            ALTER TABLE task_assignments DROP CONSTRAINT chk_task_assignments_max_points;
+            ALTER TABLE task_assignments
+                ADD CONSTRAINT chk_task_assignments_max_points CHECK (max_points >= 0);
+        </sql>
+
+        <addDefaultValue tableName="task_assignments"
+                         columnName="max_points"
+                         defaultValueNumeric="0"/>
+    </changeSet>
+</databaseChangeLog>

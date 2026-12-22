@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="create-task-criterion-groups-table" author="Roman">
+        <createTable tableName="task_criterion_groups">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="task_assignment_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="title" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="position" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="task_criterion_groups"
+                                 baseColumnNames="task_assignment_id"
+                                 constraintName="fk_task_criterion_groups_assignment"
+                                 referencedTableName="task_assignments"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <createIndex tableName="task_criterion_groups"
+                     indexName="idx_task_criterion_groups_assignment">
+            <column name="task_assignment_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="create-task-criteria-table" author="Roman">
+        <createTable tableName="task_criteria">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="group_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="title" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="condition" type="TEXT"/>
+
+            <column name="weight" type="DOUBLE PRECISION">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="position" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="task_criteria"
+                                 baseColumnNames="group_id"
+                                 constraintName="fk_task_criteria_group"
+                                 referencedTableName="task_criterion_groups"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <createIndex tableName="task_criteria" indexName="idx_task_criteria_group">
+            <column name="group_id"/>
+        </createIndex>
+
+        <sql>
+            ALTER TABLE task_criteria
+                ADD CONSTRAINT chk_task_criteria_weight CHECK (weight >= 0);
+        </sql>
+    </changeSet>
+
+    <changeSet id="create-evaluation-criterion-scores-table" author="Roman">
+        <createTable tableName="evaluation_criterion_scores">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="evaluation_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="criterion_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="mark" type="DOUBLE PRECISION">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="evaluation_criterion_scores"
+                                 baseColumnNames="evaluation_id"
+                                 constraintName="fk_evaluation_criterion_scores_evaluation"
+                                 referencedTableName="evaluations"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <addForeignKeyConstraint baseTableName="evaluation_criterion_scores"
+                                 baseColumnNames="criterion_id"
+                                 constraintName="fk_evaluation_criterion_scores_criterion"
+                                 referencedTableName="task_criteria"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <addUniqueConstraint tableName="evaluation_criterion_scores"
+                             columnNames="evaluation_id, criterion_id"
+                             constraintName="uk_evaluation_criterion_scores_eval_criterion"/>
+
+        <sql>
+            ALTER TABLE evaluation_criterion_scores
+                ADD CONSTRAINT chk_evaluation_criterion_scores_mark
+                    CHECK (mark BETWEEN 0 AND 1);
+        </sql>
+    </changeSet>
+</databaseChangeLog>

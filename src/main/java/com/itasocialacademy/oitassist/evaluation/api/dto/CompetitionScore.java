@@ -10,5 +10,5 @@ package com.itasocialacademy.oitassist.evaluation.api.dto;
  */
 public record CompetitionScore(
     Double score,
-    Integer maxScore) {
+    Double maxScore) {
 }

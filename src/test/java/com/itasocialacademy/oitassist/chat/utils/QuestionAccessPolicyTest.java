@@ -360,7 +360,7 @@ class QuestionAccessPolicyTest {
             TASK_BODY_ID,
             TOUR_ID,
             visibility,
-            100,
+            100.0,
             null);
     }
 

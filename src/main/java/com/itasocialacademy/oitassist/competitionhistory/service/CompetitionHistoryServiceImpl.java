@@ -26,7 +26,7 @@ public class CompetitionHistoryServiceImpl implements CompetitionHistoryService 
     private static final String ADMIN_ROLE = "ADMIN";
     private static final Set<CompetitionStatus> HISTORY_STATUSES =
         Set.of(CompetitionStatus.FINISHED, CompetitionStatus.ARCHIVED);
-    private static final CompetitionScore NO_SCORE = new CompetitionScore(0.0, 0);
+    private static final CompetitionScore NO_SCORE = new CompetitionScore(0.0, 0.0);
 
     private final SecurityFacade securityFacade;
     private final ParticipationFacade participationFacade;

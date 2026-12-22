@@ -24,7 +24,7 @@ public record TaskAssignmentResponseDTO(
 
     @Schema(
         description = "Maximum points achievable for this assignment",
-        example = "30") Integer maxPoints,
+        example = "30") Double maxPoints,
 
     @Schema(
         description = "Id of the user who created this assignment",
